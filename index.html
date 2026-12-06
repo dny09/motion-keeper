@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#081514"><title>Motion Keeper 26.12.06.011</title>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#081514"><title>Motion Keeper 26.12.06.012</title>
 <style>
 :root{color-scheme:dark;--bg:#081514;--panel:#102422;--line:#29413d;--lime:#dbff69;--muted:#92aaa2;--white:#eef8ec}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#203c32 0,#081514 65%);color:var(--white);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100svh;padding:clamp(10px,2.5vw,25px)}main{max-width:1130px;margin:auto}button{font:inherit;cursor:pointer;color:inherit}button:focus-visible{outline:2px solid #fff;outline-offset:3px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}.brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;background:var(--lime);color:#172917;display:grid;place-items:center;border-radius:9px;font-weight:1000;font-size:23px;transform:skew(-6deg);box-shadow:0 0 24px #caff6020}.kicker{color:var(--lime);letter-spacing:.2em;font-size:10px;font-weight:800}h1{font-size:clamp(22px,4vw,39px);margin:1px 0 0;letter-spacing:-.065em;line-height:1;font-weight:950}.tools{display:flex;gap:6px}.tool{background:#102522;border:1px solid #36514a;border-radius:9px;padding:9px 11px;font-size:15px}.tool:hover{border-color:var(--lime)}.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:9px}.stat{background:linear-gradient(150deg,#18312b,#10211e);border:1px solid #2d473e;border-radius:11px;padding:9px 12px;min-width:0}.stat small{display:block;letter-spacing:.1em;font-size:10px;font-weight:750;color:var(--muted);text-transform:uppercase;white-space:nowrap}.stat strong{display:block;font-size:clamp(17px,3vw,28px);line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.045em}.stat:first-child strong{color:var(--lime)}.arena{position:relative;border:1px solid #4b6452;border-radius:15px;overflow:hidden;background:#10261b;isolation:isolate;box-shadow:0 18px 60px #0007;touch-action:none}canvas{display:block;width:100%;aspect-ratio:1000/600;touch-action:none;cursor:crosshair}.topstrip{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}.chip{border:1px solid #ffffff25;background:#071611bb;backdrop-filter:blur(6px);padding:6px 11px;border-radius:7px;font-size:10px;font-weight:850;letter-spacing:.12em;color:#ecf7e6}.chip i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 12px var(--lime);margin-right:6px}.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;background:linear-gradient(90deg,#071510e8,#071510b0 55%,#07151077);backdrop-filter:blur(4px);overflow:auto}.overlay[hidden]{display:none}.menu{width:min(570px,100%);text-align:center;padding:5px}.tag{color:var(--lime);font-size:10px;letter-spacing:.2em;font-weight:900}.menu h2{font-size:clamp(27px,6vw,61px);font-weight:1000;letter-spacing:-.07em;line-height:.96;margin:10px 0}.menu h2 em{font-style:normal;color:var(--lime)}.menu p{font-size:clamp(11px,1.6vw,15px);color:#d0dfd5;line-height:1.45;max-width:465px;margin:10px auto 15px}.modes{display:flex;gap:6px;margin:0 auto 12px;max-width:430px}.mode{flex:1;border:1px solid #68807388;background:#0b231d99;border-radius:9px;padding:8px 3px;font-weight:800;font-size:clamp(10px,1.6vw,14px)}.mode span{display:block;font-size:10px;color:#b1c3b7;font-weight:500}.mode.active{border-color:var(--lime);background:#d9ff6920;color:var(--lime)}.primary{border:none;border-radius:9px;background:var(--lime);color:#182a14;font-weight:950;letter-spacing:.035em;padding:12px 28px;box-shadow:0 4px 0 #8ca943;min-width:180px}.primary:active{transform:translateY(3px);box-shadow:0 1px 0 #8ca943}.secondary{border:1px solid #78938388;background:#142c24;border-radius:9px;padding:10px 18px;font-weight:800}.finalstats{display:flex;justify-content:center;gap:16px;margin:12px auto 18px}.finalstats div{min-width:70px}.finalstats b{display:block;font-size:clamp(21px,4vw,37px);color:var(--lime);letter-spacing:-.06em}.finalstats span{font-size:10px;color:#b9cfc0}.toast{position:absolute;left:50%;top:17%;transform:translateX(-50%);text-align:center;pointer-events:none;white-space:nowrap;text-shadow:0 3px 20px #000;opacity:0;transition:opacity .12s}.toast.show{opacity:1}.toast b{display:block;font-size:clamp(22px,5vw,54px);font-weight:1000;letter-spacing:-.065em;line-height:1}.toast span{font-size:clamp(10px,1.6vw,14px);font-weight:800;letter-spacing:.08em;color:white}.meter{height:4px;background:#243b31;margin:12px 0 8px;border-radius:5px;overflow:hidden}.meter div{height:100%;width:0;background:var(--lime);transition:width .2s}.history{display:grid;grid-template-columns:repeat(18,1fr);gap:4px}.history i{height:7px;border-radius:3px;background:#293b35}.history i.saved{background:var(--lime);box-shadow:0 0 7px #d9ff6944}.history i.goal{background:#fa785d}.history i.current{outline:1px solid #c2d4bd}.bottom{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;color:var(--muted);font-size:12px}.bottom b{color:#d9e7d7}.key{display:inline-block;border:1px solid #465d52;background:#172a24;border-radius:4px;padding:1px 5px;margin:0 2px;font-size:11px;color:#d5e7d7}.record{white-space:nowrap}.record b{color:var(--lime)}.arena:fullscreen{border:none;border-radius:0;display:flex;align-items:center;justify-content:center;background:#071510}.arena:fullscreen canvas{width:100%;height:100%;object-fit:contain}.arena:fullscreen .overlay{position:absolute}.arena:fullscreen .topstrip{top:18px}.arena:fullscreen .toast{top:17%}@media(max-width:600px){body{padding:8px}.brand{gap:7px}.logo{width:33px;height:33px;font-size:18px}.tools{gap:4px}.tool{padding:6px 8px}.stats{gap:4px}.stat{padding:6px}.stat small{font-size:8px;letter-spacing:0}.stat strong{font-size:17px}.arena{border-radius:10px}.topstrip{top:5px;left:5px;right:5px}.chip{font-size:8px;padding:4px 6px}.menu h2{margin:3px 0;font-size:clamp(25px,7vw,39px)}.menu p{margin:4px auto 7px;font-size:11px}.modes{margin-bottom:7px}.mode{padding:5px 1px}.mode span{font-size:8px}.primary{padding:8px 15px;min-width:130px;font-size:12px}.secondary{padding:7px 10px;font-size:12px}.tag{font-size:8px}.finalstats{margin:5px auto 8px;gap:8px}.bottom{font-size:10px;align-items:flex-start}.history{gap:3px}.history i{height:5px}.toast{top:20%}}@media(prefers-reduced-motion:reduce){.toast,.meter div{transition:none}}
 
@@ -33,7 +33,7 @@ header{margin-bottom:12px}.logo{border-radius:5px;transform:skew(-9deg);box-shad
 @media(orientation:landscape) and (max-height:550px){body.touchLive{padding:3px max(3px,env(safe-area-inset-right)) 3px max(3px,env(safe-area-inset-left))}.touchLive main{max-width:none}.touchLive header{margin:0 0 3px}.touchLive .stats{margin-bottom:3px}.touchLive .stat{padding:2px 5px}.touchLive .stat strong{font-size:15px}.touchLive .meter,.touchLive .history{display:none}.arena.touchLayout{--touch-wing:clamp(112px,19%,180px);height:calc(100dvh - 73px);min-height:0;display:flex;align-items:center;justify-content:center}.arena.touchLayout canvas#game{height:100%;width:100%;min-height:0;object-fit:contain}.touchSide{padding:4px;gap:3px}.gestureZone{grid-template-rows:repeat(3,minmax(40px,1fr))}.gestureZone button{min-height:40px}.touchManual #mobileCatch,.touchActions button{min-height:42px}.touchState{font-size:9px}.arena.touchLayout:fullscreen{height:100dvh}}
 @media(orientation:portrait){.arena.touchLayout,.arena.touchLayout:fullscreen{display:flex;flex-direction:column;padding:0;min-height:0;height:auto;--touch-wing:0px}.arena.touchLayout canvas#game,.arena.touchLayout:fullscreen canvas#game{width:100%;height:auto;aspect-ratio:1000/600;flex:none}.arena.touchLayout .touchManual{position:relative;width:100%;min-height:210px;padding:4px;gap:8px;background:#071510}.touchSide{width:calc(50% - 4px);padding:6px;justify-content:flex-start;gap:5px;border-radius:12px}.moveZone{height:94px}.gestureZone{grid-template-rows:repeat(3,44px)}.arena.touchLayout .toast{top:10%;max-width:90%}.arena.touchLayout .topstrip{left:5px;right:5px}.arena.touchLayout:fullscreen{justify-content:center;height:100dvh}.touchLive .stats .stat strong{font-size:16px}}
 </style></head><body><main>
-<header><div class="brand"><div class="logo">GK</div><div><div class="kicker">GOALKEEPER TRAINING LAB / 26.12.06.011</div><h1>MOTION <span style="color:var(--lime)">/</span> KEEPER</h1></div></div><div class="tools"><button class="tool" id="ghost" aria-label="Cambiar transparencia del portero" title="Transparencia del portero (46%)">◐</button><button class="tool" id="audio" aria-label="Alternar sonido" title="Sonido">🔊</button><button class="tool" id="pause" aria-label="Pausar" title="Pausa (P)">Ⅱ</button><button class="tool" id="full" aria-label="Pantalla completa" title="Pantalla completa">⛶</button></div></header>
+<header><div class="brand"><div class="logo">GK</div><div><div class="kicker">GOALKEEPER TRAINING LAB / 26.12.06.012</div><h1>MOTION <span style="color:var(--lime)">/</span> KEEPER</h1></div></div><div class="tools"><button class="tool" id="ghost" aria-label="Cambiar transparencia del portero" title="Transparencia del portero (46%)">◐</button><button class="tool" id="audio" aria-label="Alternar sonido" title="Sonido">🔊</button><button class="tool" id="pause" aria-label="Pausar" title="Pausa (P)">Ⅱ</button><button class="tool" id="full" aria-label="Pantalla completa" title="Pantalla completa">⛶</button></div></header>
 <div class="cameraBar" id="cameraBar"><span id="padStatus" role="status" hidden></span><span id="batteryHUD" class="batteryHUD" hidden></span><button id="camToggle" aria-pressed="false">📷 Jugar con el cuerpo</button><button id="camCalibrate" disabled>Recalibrar / nueva sesión</button><span id="camStatus" role="status">Modo ratón / táctil · cámara apagada</span></div><div class="stats"><div class="stat"><small>Atajadas</small><strong id="saves">0</strong></div><div class="stat"><small>Goles</small><strong id="goals">0</strong></div><div class="stat"><small>Racha</small><strong id="streak">0</strong></div><div class="stat"><small>Reacción</small><strong id="reaction">—</strong></div><div class="stat"><small>Tiro</small><strong id="shot">0/18</strong></div></div>
 <div class="arena" id="arena"><canvas id="game" width="1000" height="600" aria-label="Cancha de fútbol detrás del portero translúcido. Mueve al portero para interceptar el balón."></canvas><div class="topstrip"><div class="chip"><i></i><span id="modeLabel">ENTRENAMIENTO</span></div><div class="chip" id="phaseLabel">BALÓN RASO</div></div><div class="toast" id="toast" role="status"><b id="toastTitle"></b><span id="toastDetail"></span></div><div class="camPanel" id="camPanel" hidden><video id="camVideo" class="camVideo" playsinline muted></video><canvas id="camPreview" width="320" height="240" aria-label="Vista de cámara y esqueleto corporal"></canvas><small id="camCount">BUSCANDO CUERPO</small><button id="camStop">Apagar cámara</button></div><div class="trackingNotice" id="trackingNotice" hidden>CUERPO FUERA DE CUADRO<br><span style="font-size:.75em;color:#fff">Vuelve a tu posición para continuar.</span></div><div class="scan" id="scan" hidden><div class="scanView"><canvas id="scanPreview" width="480" height="360" aria-label="Vista de calibración con silueta humana de cuerpo completo"></canvas></div><div class="scanText"><div class="tag">01 / ESCANEO CORPORAL</div><h2 id="scanTitle">Ponte frente a la cámara</h2><p id="scanInstruction">Usa la silueta como guía. Separa ligeramente los pies y mantén los brazos frente a ti.</p><div class="scanProgress"><div id="scanProgress"></div></div><div class="scanCount" id="scanCount">0%</div><p>El juego arrancará automáticamente.</p><button class="secondary" id="scanCancel">Cancelar</button></div></div><div class="practiceBar" id="practiceBar" hidden><span>PRÁCTICA LIBRE · sin disparos</span><button id="fireStart">INICIAR TIROS ▸</button></div><div class="touchManual" id="touchManual" hidden><div class="touchSide"><span>DESPLAZAMIENTO</span><div class="moveZone" id="moveStick" aria-label="Mantén izquierda o derecha"><button type="button" id="moveLeft" aria-label="Mover izquierda">←</button><button type="button" id="moveRight" aria-label="Mover derecha">→</button></div><div class="touchState" id="moveFeedback">Doble toque y mantén: brincos</div><div class="touchActions"><button type="button" id="mobileJump">↑ SALTO</button><button type="button" id="mobileCross">↓ CRUZ</button></div><button type="button" id="mobilePause" aria-label="Pausar partida">Ⅱ PAUSA</button></div><div class="touchSide"><span>ESTIRADA · TOCA O DESLIZA</span><div class="gestureZone" id="diveStick" aria-label="Seis direcciones de estirada"><button type="button" data-dir="-1" data-height="1" aria-label="Estirada alta izquierda">↖<small>ALTA</small></button><button type="button" data-dir="1" data-height="1" aria-label="Estirada alta derecha">↗<small>ALTA</small></button><button type="button" data-dir="-1" data-height="0" aria-label="Estirada media izquierda">←<small>MEDIA</small></button><button type="button" data-dir="1" data-height="0" aria-label="Estirada media derecha">→<small>MEDIA</small></button><button type="button" data-dir="-1" data-height="-1" aria-label="Estirada baja izquierda">↙<small>BAJA</small></button><button type="button" data-dir="1" data-height="-1" aria-label="Estirada baja derecha">↘<small>BAJA</small></button></div><div class="touchState" id="diveFeedback">Toque: desvío · Mantén: blocaje</div><div class="touchState">Blocaje frontal: mantén la cancha</div></div></div><div class="overlay" id="overlay"><div class="menu" id="menu"></div></div></div>
 <div class="meter"><div id="meter"></div></div><div class="history" id="history" aria-label="Historial de los 18 tiros"></div>
@@ -53,7 +53,7 @@ function tone(kind){if(!audioOn)return;try{audioCtx??=new (window.AudioContext||
 function showToast(title,detail,color,seconds=.85){$('toastTitle').textContent=title;$('toastTitle').style.color=color;$('toastDetail').textContent=detail;$('toast').classList.add('show');toastUntil=time+seconds;}
 function hideToast(){$('toast').classList.remove('show');toastUntil=0;}
 function controlHelp(){return inputMode==='touch'?'<p>Mantén ← o → para caminar; doble toque y mantén para encadenar brincos laterales rápidos; suelta para frenar progresivamente. Toca o desliza una flecha de estirada para rechazar; mantenla para intentar blocar. Mantén la cancha para blocaje frontal. SALTO y CRUZ independientes.</p>':inputMode==='gamepad'?`<div class="helpGrid"><b>Palanca izq. / cruceta</b><span>Mover · doble toque y mantener: brincos</span><b>Palanca der.</b><span>Estirada y potencia</span><b>R1 / R2</b><span>Brincos rápidos / blocaje</span><b>L2 / ✕</b><span>Cruz / salto</span><b>OPTIONS</b><span>Iniciar / pausa</span></div>`:inputMode==='body'?`<p>Coloca la cámara frente a ti, de cuerpo completo. Despeja el espacio y sigue la calibración. Flexiona las rodillas sin arrodillarte.</p>`:`<div class="dive-guide"><span>IZQUIERDA</span><span>ALTURA</span><span>DERECHA</span><kbd>Q ↖</kbd><small>Alta</small><kbd>E ↗</kbd><kbd>A ←</kbd><small>Media</small><kbd>D →</kbd><kbd>Z ↙</kbd><small>Baja</small><kbd>C ↘</kbd></div><p>← → mover · doble toque y mantener: brincos<br>Q E A D Z C: toque = rechace · mantener = intentar sujetar<br>↑ salto · ↓ cruz · S mantener: blocaje en posición<br>Espacio: blocaje / combinación alternativa con flechas<br>Enter: iniciar tiros · P: pausa</p>`;}
-function menuScreen(){diagnosing=false;state='menu';$('practiceBar').hidden=true;$('trackingNotice').hidden=true;$('overlay').hidden=false;$('phaseLabel').textContent='ENTRENAMIENTO';$('menu').innerHTML=`<div class="tag">MOTION KEEPER / 26.12.06.011</div><h2 class="setupTitle">PREPARA <em>TU SESIÓN</em></h2><div class="setup"><div class="setupLabel">CONTROL</div><div class="modes" aria-label="Tipo de control">${[['touch','◉','Táctil'],['keyboard','⌨','Teclado'],['body','◎','Cuerpo'],['gamepad','🎮','Mando']].map(([k,i,n])=>`<button class="mode ${k===inputMode?'active':''}" data-input="${k}" aria-pressed="${k===inputMode}"><span class="modeIcon">${i}</span>${n}</button>`).join('')}</div>${inputMode==='gamepad'?`<div class="padQuick"><span id="padMenuStatus" role="status">Buscando mando…</span><button class="secondary mini" id="padTest">Probar mando</button></div>`:''}<div class="setupLabel">ENTRENAMIENTO</div><div class="modes"><button class="mode ${drill==='machine'?'active':''}" data-drill="machine">Máquina</button><button class="mode ${drill==='free'?'active':''}" data-drill="free">Tiro libre</button></div><div class="setupLabel">DIFICULTAD</div><div class="modes">${Object.entries(modes).map(([k,m])=>`<button class="mode ${k===mode?'active':''}" data-mode="${k}">${m.name}</button>`).join('')}</div><div class="setupLabel">CLIMA</div><div class="modes">${Object.entries(weatherOptions).map(([k,w])=>`<button class="mode ${k===weatherKey?'active':''}" data-weather="${k}">${{dry:'☀',rain:'☂',wind:'≋'}[k]} ${w.name}</button>`).join('')}</div></div><button class="primary" id="start" ${inputMode==='gamepad'&&!pad.connected?'disabled':''}>${inputMode==='body'?'CALIBRAR':'JUGAR'} ▸</button><details class="compactHelp"><summary>Ver controles</summary>${controlHelp()}</details>`;$('padStatus').hidden=true;$('menu').querySelectorAll('[data-input]').forEach(b=>b.onclick=()=>selectInput(b.dataset.input));$('menu').querySelectorAll('[data-drill]').forEach(b=>b.onclick=()=>{drill=b.dataset.drill;menuScreen()});$('menu').querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;menuScreen();updateHUD()});$('menu').querySelectorAll('[data-weather]').forEach(b=>b.onclick=()=>{weatherKey=b.dataset.weather;menuScreen()});if($('padTest'))$('padTest').onclick=diagnosticScreen;$('start').onclick=()=>{if(inputMode==='body'){startCamera();return;}if(inputMode==='gamepad'&&!pad.connected)return;if(cam.active)stopCamera();begin()};updateHUD();}
+function menuScreen(){diagnosing=false;state='menu';$('practiceBar').hidden=true;$('trackingNotice').hidden=true;$('overlay').hidden=false;$('phaseLabel').textContent='ENTRENAMIENTO';$('menu').innerHTML=`<div class="tag">MOTION KEEPER / 26.12.06.012</div><h2 class="setupTitle">PREPARA <em>TU SESIÓN</em></h2><div class="setup"><div class="setupLabel">CONTROL</div><div class="modes" aria-label="Tipo de control">${[['touch','◉','Táctil'],['keyboard','⌨','Teclado'],['body','◎','Cuerpo'],['gamepad','🎮','Mando']].map(([k,i,n])=>`<button class="mode ${k===inputMode?'active':''}" data-input="${k}" aria-pressed="${k===inputMode}"><span class="modeIcon">${i}</span>${n}</button>`).join('')}</div>${inputMode==='gamepad'?`<div class="padQuick"><span id="padMenuStatus" role="status">Buscando mando…</span><button class="secondary mini" id="padTest">Probar mando</button></div>`:''}<div class="setupLabel">ENTRENAMIENTO</div><div class="modes"><button class="mode ${drill==='machine'?'active':''}" data-drill="machine">Máquina</button><button class="mode ${drill==='free'?'active':''}" data-drill="free">Tiro libre</button></div><div class="setupLabel">DIFICULTAD</div><div class="modes">${Object.entries(modes).map(([k,m])=>`<button class="mode ${k===mode?'active':''}" data-mode="${k}">${m.name}</button>`).join('')}</div><div class="setupLabel">CLIMA</div><div class="modes">${Object.entries(weatherOptions).map(([k,w])=>`<button class="mode ${k===weatherKey?'active':''}" data-weather="${k}">${{dry:'☀',rain:'☂',wind:'≋'}[k]} ${w.name}</button>`).join('')}</div></div><button class="primary" id="start" ${inputMode==='gamepad'&&!pad.connected?'disabled':''}>${inputMode==='body'?'CALIBRAR':'JUGAR'} ▸</button><details class="compactHelp"><summary>Ver controles</summary>${controlHelp()}</details>`;$('padStatus').hidden=true;$('menu').querySelectorAll('[data-input]').forEach(b=>b.onclick=()=>selectInput(b.dataset.input));$('menu').querySelectorAll('[data-drill]').forEach(b=>b.onclick=()=>{drill=b.dataset.drill;menuScreen()});$('menu').querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;menuScreen();updateHUD()});$('menu').querySelectorAll('[data-weather]').forEach(b=>b.onclick=()=>{weatherKey=b.dataset.weather;menuScreen()});if($('padTest'))$('padTest').onclick=diagnosticScreen;$('start').onclick=()=>{if(inputMode==='body'){startCamera();return;}if(inputMode==='gamepad'&&!pad.connected)return;if(cam.active)stopCamera();begin()};updateHUD();}
 function diagnosticScreen(){diagnosing=true;resetPad();$('menu').innerHTML=`<div class="diagHead"><button class="secondary mini" id="diagBack">‹ Volver</button><span class="tag">DIAGNÓSTICO</span></div><div class="diagStatus" id="diagStatus" role="status">Buscando mando…</div><div class="diagName" id="diagName">Pulsa un botón del mando.</div><div class="batteryRow"><span class="batteryIcon" id="batteryIcon" aria-hidden="true"><span class="batteryFill" id="batteryFill"></span></span><div class="batteryText"><b id="batteryValue">Batería · —</b><small id="batteryDetail">Lectura opcional del DualShock 4</small></div><button class="secondary mini" id="batteryEnable">Consultar</button></div><div class="sticks">${['Izquierda','Derecha'].map((n,i)=>`<div><div class="setupLabel">${n}</div><div class="stickTrack"><div class="deadRing" id="dead${i}"></div><div class="stickDot" id="stick${i}"></div></div><div class="axisRead" id="axes${i}">X 0.00 · Y 0.00</div><div class="axisRead" id="power${i}">0%</div></div>`).join('')}</div><div class="triggers">${['L2','R2'].map((n,i)=>`<div><div class="trigLabel">${n}<b id="trigVal${i}">0%</b></div><div class="trigTrack"><div id="trig${i}"></div></div></div>`).join('')}</div><div class="padMap" aria-label="Funciones del mando"><div><b>Palanca izq.</b><span>Mover al portero</span></div><div><b>Palanca der.</b><span>Lanzarse y dar potencia</span></div><div><b>R2</b><span>Intentar atrapar</span></div><div><b>L2</b><span>Posición en cruz</span></div><div><b>R1</b><span>Desplazamiento rápido</span></div><div><b>✕ / OPTIONS</b><span>Salto · iniciar / pausa</span></div></div><div class="deadConfig"><label for="deadSlider">Zona muerta <b id="deadValue">${Math.round(PAD_DEAD*100)}%</b></label><input id="deadSlider" type="range" min="5" max="35" step="1" value="${Math.round(PAD_DEAD*100)}"><div class="axisRead" id="driftRead">Deja las palancas sueltas para revisar el centro.</div></div><details class="compactHelp"><summary>Ver todos los botones</summary><div class="padButtons" aria-label="Botones del mando">${['✕','○','□','△','L1','R1','L2','R2','SHARE','OPTIONS','L3','R3','↑','↓','←','→','PS'].map((n,i)=>`<span id="pb${i}">${n}</span>`).join('')}</div></details><details class="compactHelp"><summary>Ayuda de conexión</summary><p>Conecta por Bluetooth o USB y pulsa un botón. Para la batería, abre el HTML directamente en Chrome o Edge, no en una vista previa. Si falla la apertura, cierra Steam o DS4Windows si están activos. El navegador no indica el tipo de conexión.</p></details>`;$('batteryEnable').onclick=enableBattery;$('diagBack').onclick=()=>{diagnosing=false;resetPad();menuScreen()};$('deadSlider').oninput=e=>{PAD_DEAD=Number(e.target.value)/100;$('deadValue').textContent=e.target.value+'%';try{localStorage.setItem('gk-pad-dead',String(PAD_DEAD))}catch(_){}};}
 // DS4 status0 offsets exclude the report ID. Bluetooth payload may be padded on Windows.
 const battery={device:null,percent:null,status:'',last:0,message:'Lectura opcional del DualShock 4',busy:false,requestedFull:false,started:0,lastReport:'',featureError:'',reports:0};
@@ -530,6 +530,8 @@ function advanceJump(dt){
 // Feet are in screen-space pitch coordinates, independent of the scaled body layer.
 // A stance foot never translates; the pelvis travels between contacts.
 const STANCE=34, LEG_X=73;
+// Shared structural dimensions: artwork, joint anchors and contact volumes.
+const ATHLETE={shoulder:78,hip:40,upperArm:32,elbow:22,forearm:24,wrist:13,thigh:38,knee:22,calf:27,head:24,neck:28};
 function startFoot(f,to,kind,dir){
  const distance=Math.abs(to-f.x);if(distance<4)return false;
  const crossing=kind==='cross',run=sprinting(),adjust=kind==='settle'||(releaseCue()>.1&&!lateralHeld());
@@ -619,7 +621,7 @@ function updateFeet(dt){
  const want=fastDir?fastDir*Math.min(FAST_SHUFFLE_SPEED,fastRoom*18):clamp((rootTarget-keeperX)*17,-speedCap,speedCap);
  const accel=want*bodyV<0||Math.abs(want)<Math.abs(bodyV)?(run?3200:2400):(run?3600:2200);
  bodyV+=clamp(want-bodyV,-accel*dt,accel*dt);
- let lo=105,hi=895;for(const f of feet){const center=f.x-f.side*32*KEEPER_SCALE;const reach=LEG_X+(f.step?9:0);lo=Math.max(lo,center-reach);hi=Math.min(hi,center+reach);}
+ let lo=105,hi=895;for(const f of feet){const center=f.x-f.side*ATHLETE.hip*KEEPER_SCALE;const reach=LEG_X+(f.step?9:0);lo=Math.max(lo,center-reach);hi=Math.min(hi,center+reach);}
  if(lo>hi){const mid=(lo+hi)/2;lo=hi=clamp(mid,105,895);}
  const old=keeperX;keeperX=clamp(keeperX+bodyV*dt,lo,hi);
  if((desired-old)*(desired-keeperX)<0){keeperX=desired;bodyV=0;}
@@ -688,7 +690,7 @@ function advanceManualGait(dt,desired,command,run,halfStance,stable,inPrep){
   }
  }
  const swing=feet.find(f=>f.step),support=swing?feet.find(f=>f!==swing):null;
- let lo=105,hi=895;for(const f of feet){const c=f.x-f.side*32*KEEPER_SCALE,reach=LEG_X+(f.step?9:0);lo=Math.max(lo,c-reach);hi=Math.min(hi,c+reach);}
+ let lo=105,hi=895;for(const f of feet){const c=f.x-f.side*ATHLETE.hip*KEEPER_SCALE,reach=LEG_X+(f.step?9:0);lo=Math.max(lo,c-reach);hi=Math.min(hi,c+reach);}
  if(lo>hi)lo=hi=clamp((lo+hi)/2,105,895);
  const mid=(feet[0].x+feet[1].x)/2,old=keeperX;
  const phase=swing?clamp((swing.step.t-(swing.step.load||0))/(1-(swing.step.load||0)),0,1):0;
@@ -795,16 +797,16 @@ function constrainPair(hands,sk,reach,gap=26){
 }
 const pose={crouch:.42,lean:0,twist:0,low:0,closure:0,ready:.78,block:0,blockSide:1,readyShift:0,readyFlex:0,hands:[{x:382,y:448,angle:2.86},{x:618,y:448,angle:-2.86}]};
 function damp(a,b,k,dt){return mix(a,b,1-Math.exp(-k*dt));}
-function resetPose(){handRead={kind:"LISTO",quality:0,pair:0};handRecoil=[0,0];standingTrack=null;standingTrackAt=-100;controlV=0;catchPoint=null;launchTime=-100;Object.assign(pose,{crouch:.42,lean:0,twist:0,low:0,closure:0,ready:.78,block:0,blockSide:1,readyShift:0,readyFlex:0});const sk=skeleton();for(let i=0;i<2;i++){const side=i?1:-1;Object.assign(pose.hands[i],{x:sk.headX+side*118,y:sk.sy+139,angle:-side*2.86,vx:0,vy:0,curl:.13,spread:.78,depth:.43,firmness:.38,roll:.48});}}
+function resetPose(){handRead={kind:"LISTO",quality:0,pair:0};handRecoil=[0,0];standingTrack=null;standingTrackAt=-100;controlV=0;catchPoint=null;launchTime=-100;Object.assign(pose,{crouch:.42,lean:0,twist:0,low:0,closure:0,ready:.78,block:0,blockSide:1,readyShift:0,readyFlex:0});const sk=skeleton();for(let i=0;i<2;i++){const side=i?1:-1;Object.assign(pose.hands[i],{x:sk.headX+side*145,y:sk.sy+139,angle:-side*2.86,vx:0,vy:0,curl:.13,spread:.78,depth:.43,firmness:.38,roll:.48});}}
 function updateControl(dt){let err=aim-glove;let target=clamp(err*23,-1900,1900);controlV+=clamp(target-controlV,-19000*dt,19000*dt);let step=controlV*dt;if(Math.abs(step)>Math.abs(err)&&step*err>0){glove=aim;controlV=0;}else glove=clamp(glove+step,72,928);}
 function skeleton(){const manual=!cam.active,x=keeperX+weightShift*.25+(manual?(pose.readyShift||0):0);let standingHip=421+hipDrop+pose.crouch*37+(manual?(pose.readyFlex||0):0);
  // Keep thighs and shins within their fixed anatomical reach in wide stances.
- if(pose.block<.2){for(const f of feet){const dx=(f.x-x)/KEEPER_SCALE-f.side*(32-Math.abs(gaitTurn)*5);const maxDy=Math.sqrt(Math.max(25,166*166-dx*dx-f.z*f.z));standingHip=Math.max(standingHip,573-f.lift-f.side*pelvisRock-maxDy);}}
+ if(pose.block<.2){for(const f of feet){const dx=(f.x-x)/KEEPER_SCALE-f.side*(ATHLETE.hip-Math.abs(gaitTurn)*5);const maxDy=Math.sqrt(Math.max(25,166*166-dx*dx-f.z*f.z));standingHip=Math.max(standingHip,573-f.lift-f.side*pelvisRock-maxDy);}}
  const hipY=mix(standingHip,496,pose.block)-hopLift-jumpLift;
  const headX=x+pose.lean*25+gaitLean*26,sy=hipY-122+pose.crouch*(manual?10:4)+pose.block*5;
  const shear=(x-headX)/122;
  return {x,headX,sy,hipY,shear};}
-function shoulderAt(sk,side){return {x:sk.headX+side*(58-Math.abs(pose.twist)*6)+sk.shear*12,y:sk.sy+16+side*pose.twist*6};}
+function shoulderAt(sk,side){return {x:sk.headX+side*(ATHLETE.shoulder-Math.abs(pose.twist)*6)+sk.shear*12,y:sk.sy+16+side*pose.twist*6};}
 function wristOffset(angle){return {x:-Math.sin(angle)*23,y:Math.cos(angle)*23};}
 function armLengths(){if(dive)return {upper:81,lower:81};
  // Arms extend forward in the ready stance; the rear-view projection shortens the forearm, not its anatomical length.
@@ -858,7 +860,7 @@ function updatePose(dt){
   const sway=side*(swing?.side||0)*wave*(1-prepared)*6;
   // V46: neutral stance /|\ — open arms down and out, with soft elbows.
   // Only the receiving action (Space or visible-ball tracking) brings them together.
-  const spread=grip?mix(48,32,prepared):mix(116,122,prepared);
+  const spread=grip?mix(48,32,prepared):mix(143,150,prepared);
   let x=sk.headX+side*spread+clamp(bodyV*.038,-10,10)*(1-prepared),y=sk.sy+(grip?mix(80,86,prepared):mix(136,141,prepared))+sway,angle=grip?-side*mix(.82,.44,prepared):-side*mix(2.82,2.90,prepared);
   if(prepJump){y-=3*Math.sin(Math.PI*clamp(prepJump.age/.235,0,1));}
   if(!seeing&&movingAmount>.1){y+=side*Math.sign(bodyV)*movingAmount*(1-prepared)*3;x+=clamp(locomotionAccel/180,-6,6)*(1-prepared);}
@@ -909,16 +911,18 @@ function buildKeeperVolumes(){
  const parts=[];
  const add=(id,part,a,b,r,depth=.16,hand=-1,extra={})=>parts.push({id,part,a:world(a,typeof depth==='number'?depth:depth[0]),b:world(b,typeof depth==='number'?depth:depth[1]),r:r*KEEPER_SCALE/scale,hand,...extra});
  const pt=(u,v)=>({x:headX+u+shear*v,y:sy+v});
- add('chest','PECHO',pt(0,25),pt(0,63),60,.15);
- add('abdomen','ABDOMEN',pt(0,65),pt(0,111),49,.15);
- add('hips','CADERA',{x:x-31,y:hipY},{x:x+31,y:hipY},25,.12);
- add('head','CABEZA',{x:headX,y:sy-53},{x:headX,y:sy-26},28,.12);
- add('neck','CUELLO',{x:headX,y:sy-22},{x:headX,y:sy-1},18,.12);
+ // Horizontal capsules span the broad upper back without inflating vertical reach.
+ add('chest','PECHO',pt(-54,30),pt(54,30),43,.15);
+ add('upperback','PECHO',pt(-39,66),pt(39,66),36,.15);
+ add('abdomen','ABDOMEN',pt(-29,101),pt(29,101),35,.15);
+ add('hips','CADERA',{x:x-ATHLETE.hip,y:hipY},{x:x+ATHLETE.hip,y:hipY},29,.12);
+ add('head','CABEZA',{x:headX,y:sy-53},{x:headX,y:sy-26},ATHLETE.head,.12);
+ add('neck','CUELLO',{x:headX,y:sy-22},{x:headX,y:sy-1},ATHLETE.neck,.12);
  for(const f of feet){
   const {side,hip,ankle,knee,bootAngle}=legGeometry(f,sk,df),k=side===1?'R':'L';
-  add(k+'thigh','MUSLO',hip,knee,21,.16);
-  add(k+'knee','RODILLA',knee,knee,16,.21);
-  add(k+'shin','PIERNA',knee,ankle,13,.12);
+  add(k+'thigh','MUSLO',hip,knee,31,.16);
+  add(k+'knee','RODILLA',knee,knee,ATHLETE.knee,.21);
+  add(k+'shin','PIERNA',knee,ankle,20,.12);
   const boot=(u,v)=>({x:ankle.x+u*Math.cos(bootAngle)-v*Math.sin(bootAngle),y:ankle.y+u*Math.sin(bootAngle)+v*Math.cos(bootAngle)});
   add(k+'foot','PIE',boot(-side*12,4),boot(side*29,5),12,.19);
  }
@@ -926,9 +930,9 @@ function buildKeeperVolumes(){
  for(let i=0;i<2;i++){
   if(cam.active&&!freshHand(i))continue;
   const g=arms[i],h=g.hand,{sh,el,wr}=g,base=.17,depth=z=>base+z*depthScale;
-  add(i+'upper','BRAZO',sh,el,15,[depth(sh.z),depth(el.z)]);
-  add(i+'elbow','CODO',el,el,13,depth(el.z));
-  add(i+'fore','ANTEBRAZO',el,wr,11,[depth(el.z),depth(wr.z)]);
+  add(i+'upper','BRAZO',sh,el,26,[depth(sh.z),depth(el.z)]);
+  add(i+'elbow','CODO',el,el,ATHLETE.elbow,depth(el.z));
+  add(i+'fore','ANTEBRAZO',el,wr,18,[depth(el.z),depth(wr.z)]);
   const p=t=>({x:h.x-Math.sin(h.angle)*t,y:h.y+Math.cos(h.angle)*t});
   add(i+'glove','GUANTE',p(-(24-11*(h.curl??.15))),p(8),gloveRadius(h),depth(wr.z)+.035,i,{reserve:g.reserve,firmness:h.firmness??.55,curl:h.curl??.15});
  }
@@ -1007,9 +1011,9 @@ function drawArm(a,b,c,side){
  const normal=(p,q)=>{let x=q.x-p.x,y=q.y-p.y,d=Math.max(.001,Math.hypot(x,y));return {x:-y/d,y:x/d}};
  const add=(p,v,r)=>({x:p.x+v.x*r,y:p.y+v.y*r});
  const band=(p,q,w0,w1,fill,edge)=>{const n=normal(p,q),A=add(p,n,w0),B=add(q,n,w1),C=add(q,n,-w1),D=add(p,n,-w0);bez(fill,edge,2.6,s=>{s.moveTo(A.x,A.y);s.quadraticCurveTo(mix(p.x,q.x,.46)+n.x*(w0+2),mix(p.y,q.y,.46)+n.y*(w0+2),B.x,B.y);s.lineTo(C.x,C.y);s.quadraticCurveTo(mix(p.x,q.x,.46)-n.x*(w0+2),mix(p.y,q.y,.46)-n.y*(w0+2),D.x,D.y);s.closePath()});return n;};
- const n1=band(a,b,22,17,keeperShade(a.x-20,a.y,b.x+18,b.y,[[0,'#ffe092'],[.34,'#f3a23c'],[.72,'#bf611f'],[1,'#91452c']]),'#402b30');
- const n2=band(b,c,16,11,keeperShade(b.x-16,b.y,c.x+14,c.y,[[0,'#ffce72'],[.36,'#e79132'],[.74,'#b7551d'],[1,'#803c2d']]),'#402b30');
- ellipse(b.x,b.y,13.5,13.5,keeperShade(b.x-8,b.y-8,b.x+10,b.y+10,[[0,'#f2a650'],[.5,'#dc842d'],[1,'#ad521d']]));
+ const n1=band(a,b,ATHLETE.upperArm,ATHLETE.elbow,keeperShade(a.x-20,a.y,b.x+18,b.y,[[0,'#ffe092'],[.34,'#f3a23c'],[.72,'#bf611f'],[1,'#91452c']]),'#402b30');
+ const n2=band(b,c,ATHLETE.forearm,ATHLETE.wrist,keeperShade(b.x-16,b.y,c.x+14,c.y,[[0,'#ffce72'],[.36,'#e79132'],[.74,'#b7551d'],[1,'#803c2d']]),'#402b30');
+ ellipse(b.x,b.y,21,19,keeperShade(b.x-8,b.y-8,b.x+10,b.y+10,[[0,'#f2a650'],[.5,'#dc842d'],[1,'#ad521d']]));
  
  const stripeDir=side<0?1:-1;
  const p1=add({x:mix(a.x,b.x,.2),y:mix(a.y,b.y,.2)},n1,stripeDir*11),p2=add({x:mix(a.x,b.x,.78),y:mix(a.y,b.y,.78)},n1,stripeDir*8.5);
@@ -1137,7 +1141,7 @@ function advanceDive(dt){
  updateDiveTracking(d,dt);
  if(d.elapsed>=stand){const x=d.endX,resume=d.resumeRun;dive=null;resetRun();if(resume&&(resume===1?(keys.has('arrowright')):(keys.has('arrowleft'))))runDir=resume;keeperX=x;aim=glove=clamp(500+(x-500)/.94,72,928);controlV=bodyV=travelV=0;keyboardMoving=false;hipDrop=settle=0;pose.crouch=.42;pose.readyShift=pose.readyFlex=0;pose.lean=pose.twist=0;pose.block=0;
   for(const f of feet){f.x=x+f.side*STANCE;f.lift=f.z=0;f.step=null;f.angle=f.side*.12;}
-  for(let i=0;i<2;i++)Object.assign(pose.hands[i],{x:x+(i?1:-1)*118,y:skeleton().sy+139,angle:(i?-1:1)*2.86,vx:0,vy:0,curl:.13,spread:.78,depth:.43,firmness:.38,roll:.48});
+  for(let i=0;i<2;i++)Object.assign(pose.hands[i],{x:x+(i?1:-1)*145,y:skeleton().sy+139,angle:(i?-1:1)*2.86,vx:0,vy:0,curl:.13,spread:.78,depth:.43,firmness:.38,roll:.48});
   idleAge=0;
  }
 }
@@ -1200,7 +1204,7 @@ function diveFrame(){
    const reached=lat?{x:500+side*(side===lead?(low?48:27):(stride?65:35)),y:side===lead?163:(stride?235:collapse?206:two?174:190),angle:low?side*.25:side*.12}:h>0?{x:500+side*38,y:168,angle:side*.12}:{x:500+side*30,y:475,angle:-side*2.4};
    const protectedHand={x:500+side*43,y:337,angle:-side*.6};
    const support={x:500+side*(side===lead?80:62),y:side===lead?455:386,angle:-side*1.3};
-   const rest={x:500+side*76,y:437,angle:-side*1.45};
+   const rest={x:500+side*145,y:427,angle:-side*2.86};
    const lerp=(p,q,k)=>({x:mix(p.x,q.x,k),y:mix(p.y,q.y,k),angle:mix(p.angle,q.angle,k)});
    let q=lerp(a,loaded,load*(1-push));q=lerp(q,reached,side===lead?extension:phase(collapse?.08:stride?.21:.15,collapse?.31:stride?.48:.38));
    q=lerp(q,protectedHand,landing*.85);q=lerp(q,support,tuck);q=lerp(q,rest,kneel*.35);q=lerp(q,rest,rise);
@@ -1217,7 +1221,7 @@ function diveFrame(){
  });
  // Ground constraint: do not allow projected knees/boots or shoulder to sink below turf.
  const c=Math.cos(theta),sn=Math.sin(theta);
- const pts=[{x:500-48,y:410,r:25},{x:548,y:410,r:25},{x:500,y:249,r:29},...legs.map(p=>({...p,r:16})),...hands.map(p=>({...p,r:18}))];
+ const pts=[{x:500-ATHLETE.hip,y:410,r:29},{x:500+ATHLETE.hip,y:410,r:29},{x:500-ATHLETE.shoulder,y:sk.sy+25,r:32},{x:500+ATHLETE.shoulder,y:sk.sy+25,r:32},{x:500,y:249,r:ATHLETE.head},...legs.map(p=>({...p,r:16})),...hands.map(p=>({...p,r:18}))];
  const bottom=Math.max(...pts.map(p=>KEEPER_SCALE*((p.x-500)*sn+(p.y-410)*c+p.r)));
  y=Math.min(y,584-bottom);
  // Keep the support boot planted during the loading phase. The opposite
@@ -1239,7 +1243,7 @@ function diveFrame(){
 function divePoint(f,p){const a=(p.x-500)*KEEPER_SCALE,b=(p.y-410)*KEEPER_SCALE,c=Math.cos(f.theta),s=Math.sin(f.theta);return {x:f.x+a*c-b*s,y:f.y+a*s+b*c};}
 function applyDiveTransform(f){ctx.translate(f.x,f.y);ctx.rotate(f.theta);ctx.scale(KEEPER_SCALE,KEEPER_SCALE);ctx.translate(-500,-410);}
 function legGeometry(f,sk,df){const {x,hipY}=sk;
-   const side=f.side,hip={x:x+side*(32-Math.abs(gaitTurn)*5),y:hipY-5+side*pelvisRock};
+   const side=f.side,hip={x:x+side*(ATHLETE.hip-Math.abs(gaitTurn)*5),y:hipY-5+side*pelvisRock};
    let ankle={x:x+(f.x-x)/KEEPER_SCALE,y:568-f.lift-f.z*.48-jumpLift-hopLift},knee=kneeIK(hip,ankle,side,f.z),bootAngle=f.angle;
    if(df){ankle=df.legs[side===1?1:0];const depth=(dive.style==='two'?9:side===dive.dir?(dive.style==='stride'?36:22):10)+df.tuck*(1-df.rise)*(side===dive.dir?28:45);knee=kneeIK(hip,ankle,side,depth);bootAngle=side*(.12+.34*df.landing*(1-df.rise));}
    if(pose.block>.02){
@@ -1274,15 +1278,15 @@ function drawGloves(){
    const hem={x:mix(hip.x,knee.x,.69),y:mix(hip.y,knee.y,.69)},sock={x:mix(knee.x,ankle.x,.29),y:mix(knee.y,ankle.y,.29)};
    if(pose.block>.1&&side===pose.blockSide)ellipse(knee.x,584,22*pose.block,4*pose.block,'#091b1266');
    const skin=keeperShade(knee.x-24,knee.y-24,knee.x+20,knee.y+19,[[0,'#f2c091'],[.5,'#be805b'],[1,'#784635']]);
-   contour(hem,knee,20,17,skin);ellipse(knee.x,knee.y,17,16,skin);contour(knee,sock,17,20,skin);
+   contour(hem,knee,27,ATHLETE.knee,skin);ellipse(knee.x,knee.y,ATHLETE.knee,20,skin);contour(knee,sock,ATHLETE.knee,ATHLETE.calf,skin);
    const shorts=keeperShade(hip.x-23,hip.y,hip.x+22,hem.y,[[0,'#526479'],[.5,'#283b4b'],[1,'#14232e']]);
-   contour(hip,hem,30,27,shorts);line([{x:hem.x-15,y:hem.y-2},{x:hem.x+15,y:hem.y+2}],'#4c4b44',1.3);
-   const socks=keeperShade(sock.x-20,sock.y,ankle.x+14,ankle.y,[[0,'#53697a'],[.4,'#273c4a'],[1,'#15232e']]);contour(sock,ankle,20,11,socks);
+   contour(hip,hem,ATHLETE.thigh,32,shorts);line([{x:hem.x-15,y:hem.y-2},{x:hem.x+15,y:hem.y+2}],'#4c4b44',1.3);
+   const socks=keeperShade(sock.x-20,sock.y,ankle.x+14,ankle.y,[[0,'#53697a'],[.4,'#273c4a'],[1,'#15232e']]);contour(sock,ankle,ATHLETE.calf,12,socks);
    const dx=ankle.x-sock.x,dy=ankle.y-sock.y,d=Math.max(1,Math.hypot(dx,dy));for(const t of [.02,.12]){const bx=mix(sock.x,ankle.x,t),by=mix(sock.y,ankle.y,t);line([{x:bx-dy/d*15,y:by+dx/d*15},{x:bx+dy/d*15,y:by-dx/d*15}],'#efa63e',3);}
    drawBoot({...f,angle:bootAngle},ankle);
  }
  // Shorts waistband fills the pelvis, rather than separate mechanical joints.
- bez('#293d4d','#172731',2.4,p=>{p.moveTo(x-53,hipY-15);p.quadraticCurveTo(x,hipY-21,x+53,hipY-15);p.lineTo(x+49,hipY+17);p.quadraticCurveTo(x,hipY+22,x-49,hipY+17);p.closePath()});
+ bez('#293d4d','#172731',2.4,p=>{p.moveTo(x-69,hipY-15);p.quadraticCurveTo(x,hipY-21,x+69,hipY-15);p.lineTo(x+66,hipY+17);p.quadraticCurveTo(x,hipY+22,x-66,hipY+17);p.closePath()});
  // Continuous tapered sleeves, stable outward elbow pole and matched wrist cuff.
  for(let i=0;i<2;i++){
    const side=i?1:-1,{sh,el,wr}=arms[i];
@@ -1290,25 +1294,27 @@ function drawGloves(){
  }
  // Back of the shirt, shoulder panels, folds, waist and personalised number.
  ctx.save();ctx.globalAlpha=1;ctx.translate(headX,sy);ctx.transform(1,0,shear,1,0,0);
- bez(keeperShade(-75,0,75,132,[[0,'#ffd17a'],[.27,'#f09b35'],[.62,'#c36127'],[1,'#88422b']]),'#382c31',3,p=>{p.moveTo(-22,-12);p.quadraticCurveTo(-53,-10,-77,4);p.quadraticCurveTo(-94,22,-83,48);p.lineTo(-62,76);p.quadraticCurveTo(-53,108,-51,125);p.quadraticCurveTo(0,141,51,125);p.quadraticCurveTo(53,105,62,76);p.lineTo(83,48);p.quadraticCurveTo(94,22,77,4);p.quadraticCurveTo(53,-10,22,-12);p.closePath()});
- bez('#b35a2a',null,0,p=>{p.moveTo(-49,91);p.lineTo(0,111);p.lineTo(49,91);p.lineTo(45,123);p.quadraticCurveTo(0,136,-45,123);p.closePath()});
+ // Broad trapezius, strong upper back and tapered waist; original sleeveless training jersey.
+ bez(keeperShade(-105,0,105,132,[[0,'#ffe29a'],[.27,'#f5a12c'],[.62,'#cb6325'],[1,'#7b352e']]),'#302731',3.4,p=>{p.moveTo(-27,-20);p.lineTo(-52,-9);p.quadraticCurveTo(-83,-12,-102,6);p.quadraticCurveTo(-113,20,-102,43);p.lineTo(-84,76);p.lineTo(-65,123);p.quadraticCurveTo(0,140,65,123);p.lineTo(84,76);p.lineTo(102,43);p.quadraticCurveTo(113,20,102,6);p.quadraticCurveTo(83,-12,52,-9);p.lineTo(27,-20);p.closePath()});
  for(const side of [-1,1]){
-   bez('#233b4a','#172a35',1.5,p=>{p.moveTo(side*24,-10);p.quadraticCurveTo(side*55,-6,side*70,4);p.lineTo(side*75,25);p.quadraticCurveTo(side*45,13,side*22,4);p.closePath()});
-   line([{x:side*25,y:-5},{x:side*49,y:2},{x:side*66,y:11}],'#ffe395',4);
-   bez(null,'#ffe0a0',2,p=>{p.moveTo(side*61,48);p.quadraticCurveTo(side*47,68,side*51,109)});
-   bez(null,'#894127',3.5,p=>{p.moveTo(side*38,84);p.quadraticCurveTo(side*21,112,side*46,119)});
+  bez('#253a4a','#192934',2,p=>{p.moveTo(side*29,-17);p.lineTo(side*62,-7);p.quadraticCurveTo(side*93,-9,side*104,12);p.lineTo(side*99,35);p.lineTo(side*74,31);p.quadraticCurveTo(side*65,10,side*29,-5);p.closePath()});
+  bez('#a04a29',null,0,p=>{p.moveTo(side*98,39);p.lineTo(side*82,79);p.lineTo(side*62,122);p.lineTo(side*37,113);p.lineTo(side*57,77);p.quadraticCurveTo(side*76,50,side*98,39);p.closePath()});
+  bez('#ffd078',null,0,p=>{p.moveTo(side*26,1);p.quadraticCurveTo(side*48,8,side*71,21);p.lineTo(side*81,41);p.quadraticCurveTo(side*54,35,side*20,13);p.closePath()});
+  bez(null,'#783d30',2.6,p=>{p.moveTo(side*75,45);p.quadraticCurveTo(side*57,57,side*48,73);p.lineTo(side*37,89)});
+  line([{x:side*64,y:113},{x:side*52,y:125}],'#ffcb68',3);
  }
+ bez(null,'#924327',2,p=>{p.moveTo(0,37);p.lineTo(0,63)});
  ctx.textAlign='center';ctx.fillStyle='#fff6d7';ctx.font='900 12px system-ui';ctx.fillText('MOTION',0,29);ctx.font='italic 900 64px system-ui';ctx.strokeStyle='#713c2c';ctx.lineWidth=3;ctx.strokeText('1',0,94);ctx.fillText('1',0,94);for(const side of [-1,1]){for(let j=0;j<3;j++){bez(null,'#77361555',1.2,p=>{p.moveTo(side*(49-j*6),91+j*9);p.quadraticCurveTo(side*(33-j*5),101+j*6,side*(24-j*4),112+j*3)})}}
- line([{x:-48,y:123},{x:0,y:129},{x:48,y:123}],'#a85826',2);
+ line([{x:-63,y:123},{x:0,y:131},{x:63,y:123}],'#a85826',2);
  ctx.restore();
  // Neck and back of head; ears and cropped hair make direction unambiguous.
  ctx.save();ctx.translate(headX,sy-38);ctx.rotate(lean*.22+stretch*.08);
- bez('#b78360','#5c4438',1.6,p=>{p.moveTo(-22,15);p.lineTo(-22,34);p.quadraticCurveTo(0,46,22,34);p.lineTo(22,15);p.closePath()});
- ellipse(-28,0,7,11,'#bf8b66');ellipse(28,0,7,11,'#bf8b66');
+ bez('#b78360','#5c4438',1.6,p=>{p.moveTo(-27,12);p.lineTo(-29,35);p.quadraticCurveTo(0,49,29,35);p.lineTo(27,12);p.closePath()});
+ ctx.save();ctx.scale(.83,.91);ellipse(-28,0,7,11,'#bf8b66');ellipse(28,0,7,11,'#bf8b66');
  bez(keeperShade(-28,-24,29,26,[[0,'#bd9271'],[.6,'#9a674c'],[1,'#77503d']]),'#392c30',2.4,p=>{p.moveTo(-28,-10);p.bezierCurveTo(-29,-47,28,-46,28,-10);p.lineTo(25,12);p.quadraticCurveTo(17,28,0,30);p.quadraticCurveTo(-19,27,-25,12);p.closePath()});
  bez(keeperShade(-22,-34,20,17,[[0,'#73513b'],[.45,'#42332d'],[1,'#23232a']]),'#1e252d',2.5,p=>{p.moveTo(-28,-6);p.bezierCurveTo(-37,-52,33,-56,29,-6);p.lineTo(23,8);p.lineTo(16,15);p.lineTo(7,13);p.lineTo(0,19);p.lineTo(-8,14);p.lineTo(-17,16);p.lineTo(-24,8);p.closePath()});
  for(let i=0;i<7;i++){bez(null,'#94704a',1.5,p=>{p.moveTo(-22+i*6,-26);p.quadraticCurveTo(-18+i*6,-34,-10+i*5,-35)})}
- ctx.restore();ctx.restore();ctx=screen;
+ ctx.restore();ctx.restore();ctx.restore();ctx=screen;
  // Transparent body, crisp hands: this is a single alpha-composited silhouette.
  const anchorX=x,anchorY=582-jumpLift*.2;
  ctx.save();if(df)applyDiveTransform(df);else{ctx.translate(anchorX,anchorY);ctx.scale(KEEPER_SCALE,KEEPER_SCALE);ctx.translate(-anchorX,-anchorY);}ctx.globalAlpha=ghostAlpha;ctx.drawImage(keeperLayer,0,0);ctx.restore();
