@@ -698,7 +698,7 @@ function puntGeometry(sk,arms,legs){
  support.ankle={x:mix(support.ankle.x,sk.x-side*43,plant),y:mix(support.ankle.y,568,plant)};support.knee=kneeIK(support.hip,support.ankle,-side,0);
  for(let i=0;i<2;i++){
    const d=i?1:-1,h=arms[i].hand,releaseProgress=easeDive(clamp(p.age/s.release,0,1));
-   const holdX=sk.x+side*(s.side?36*s.spread:12)*releaseProgress+d*15,holdY=sk.sy+100+19*releaseProgress;
+   const holdX=sk.x+side*(s.side?36*s.spread:12)*releaseProgress+d*15,holdY=ay+(P(0,s.side?1.18:1.12,END+.40).y+3-ay)/KEEPER_SCALE;
    const out=easeDive(clamp((p.age-s.release)/.18,0,1)),outX=sk.x+d*(66+75*s.spread),outY=sk.sy+75-35*s.spread;
    const target={x:mix(h.x,mix(holdX,outX,out),weight),y:mix(h.y,mix(holdY,outY,out),weight),angle:d*(.9+out*.65)};
    arms[i]=armGeometry(sk,handShape(target,false,0,0),d);
