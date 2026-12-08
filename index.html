@@ -690,7 +690,7 @@ function puntGeometry(sk,arms,legs){
    const q=puntDropAt(p,p.contact),point=puntLocalPoint(q.x,q.y,q.z),ax=sk.x+(point.x-sk.x)/KEEPER_SCALE,fy=ay+(point.y-ay)/KEEPER_SCALE+9;
    // Match the instep to the predicted contact point; the ball itself never tracks the foot.
    const k=easeDive(clamp((progress-.40)/.60,0,1));
-   tx=mix(tx,ax,k)+side*s.spread*28*follow;ty=mix(ty,fy,k)-s.lift*44*Math.sin(follow*Math.PI*.75);
+   const offset=p.contactOffset;tx=mix(tx,offset?sk.x+offset.x:ax,k)+side*s.spread*28*follow;ty=mix(ty,offset?offset.y:fy,k)-s.lift*44*Math.sin(follow*Math.PI*.75);
  }
  kick.ankle={x:mix(kick.ankle.x,tx,weight),y:mix(kick.ankle.y,ty,weight)};
  kick.knee=kneeIK(kick.hip,kick.ankle,side,Math.max(0,35*wind+40*swing*weight));kick.bootAngle=mix(kick.bootAngle,side*(.12+s.spread*.8*swing+.25*follow),weight);
@@ -717,13 +717,13 @@ function updatePunt(dt){
    if(p.age>=p.style.release){
     const ground=Math.sqrt(2*(ball.y-R)/G),fall=Math.sqrt(2*Math.max(.015,ball.y-p.style.height)/G);
     p.release={at:p.age,x:ball.x,y:ball.y,z:ball.z,vx:p.vx+p.side*(p.style.side?.28*p.style.spread:0),vz:p.vz+.20};
-    p.contact=p.age+(p.style.bounce?ground+.065:Math.max(.14,fall));ball.hold=ball.held=false;catchPoint=null;
+    p.contact=p.age+(p.style.bounce?ground+.065:Math.max(.14,fall));if(drill==='duel'){const t=p.contact-p.age,scale=F/(END+OFFSET);p.vz=clamp(p.vz,-carryDepth()/t,(DUEL_ADV_MAX-carryDepth())/t);p.vx=clamp(p.vx,(105-keeperX)/(scale*t),(895-keeperX)/(scale*t));p.release.vz=p.vz+.20;p.release.vx=p.vx+p.side*(p.style.side?.28*p.style.spread:0);}ball.hold=ball.held=false;catchPoint=null;
    }
   }
   if(p.release){
    const q=puntDropAt(p,Math.min(p.age,p.contact));ball.x=q.x;ball.y=q.y;ball.z=q.z;
    if(p.age>=p.contact){
-    p.kicked=true;ball.hold=ball.held=false;ball.vx=2.2*p.side;ball.vy=8.8;ball.vz=24;ball.spin=3;
+    const sk=skeleton(),q0=puntLocalPoint(ball.x,ball.y,ball.z),ay=582-jumpLift*.2;p.contactOffset={x:(q0.x-sk.x)/KEEPER_SCALE,y:ay+(q0.y-ay)/KEEPER_SCALE+9};p.kicked=true;ball.hold=ball.held=false;ball.vx=2.2*p.side;ball.vy=8.8;ball.vz=24;ball.spin=3;
     if(drill==='duel')duelKick();else{ball.age=0;ball.puddleId=-1;ball.puddleCooldown=0;}
     const q=P(ball.x,ball.y,ball.z);spray(q.x,q.y,12,'#e6ff9b',.65);tone('kick');showToast('¡DESPEJE!',p.style.name+' · '+Math.round(Math.hypot(ball.vx,ball.vy,ball.vz)*3.6)+' KM/H','#d9ff69',.8);
    }
