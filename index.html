@@ -96,11 +96,15 @@ function adaptiveGait(dt,forward,side){
  // Direction changes do not teleport the root; constrain acceleration.
  const acc=(changed||g.vx*vx+g.vz*vz<0||magnitude<.08?19:15)*groundGrip();
  const dx=vx-g.vx,dz=vz-g.vz,len=Math.hypot(dx,dz),k=Math.min(1,acc*dt/Math.max(.001,len));g.vx+=dx*k;g.vz+=dz*k;
- const oldX=keeperX,oldZ=carryDepth();carryMove(dt,g.vz/7,g.vx/7,7);g.vx=(keeperX-oldX)/(scale*dt);g.vz=(carryDepth()-oldZ)/dt;
+ const oldX=keeperX,oldZ=carryDepth();
+ // Bound the root by the actual support leg's available reach. Shorten a
+ // stride rather than dragging its ankle or overextending the limb.
+ if(g.swing){const f=g.feet.find(q=>q.side!==g.swing.side),center=f.x-f.side*ATHLETE.hip*KEEPER_SCALE,reach=43;const wanted=clamp(oldX+g.vx*scale*dt,center-reach,center+reach);g.vx=(wanted-oldX)/(scale*dt);}
+ carryMove(dt,g.vz/7,g.vx/7,7);g.vx=(keeperX-oldX)/(scale*dt);g.vz=(carryDepth()-oldZ)/dt;
  const actual=Math.hypot(g.vx,g.vz),motion=clamp(actual/2,0,1),cross=mode==='cross',run=mode==='run';
  g.mode=actual<.12?'ready':mode==='ready'?'brake':mode;
  const stance=mix(STANCE,run?18:cross?19:mode==='carry'?25:31,motion);
- const duration=run?.125:cross?.145:mode==='shuffle'?.17:mode==='carry'?.17:.19;
+ const duration=run?.125:cross?.115:mode==='shuffle'?.15:mode==='carry'?.17:.19;
  // Anchor the supporting foot in world coordinates while the other swings.
  if(g.swing){
   const s=g.swing,f=g.feet.find(q=>q.side===s.side);s.t=Math.min(1,s.t+dt/s.duration);
@@ -117,8 +121,8 @@ function adaptiveGait(dt,forward,side){
   const target=desired(f),anticipation=actual>.20?duration*.75:0;
   target.x+=g.vx*scale*anticipation;target.z+=g.vz*anticipation;
   // Crossing steps use a narrower base and the trailing foot passes ahead.
-  if(cross)target.x+=Math.sign(g.vx||1)*14;
-  target.x=clamp(target.x,keeperX-60,keeperX+60);target.z=clamp(target.z,Math.max(0,carryDepth()-.52),Math.min(duelPlayerLimit(),carryDepth()+.52));
+  if(cross)target.x+=Math.sign(g.vx||1)*8;
+  target.x=clamp(target.x,keeperX-48,keeperX+48);target.z=clamp(target.z,Math.max(0,carryDepth()-.52),Math.min(duelPlayerLimit(),carryDepth()+.52));
   const dist=Math.hypot(target.x-f.x,(target.z-f.z)*48);
   if(dist>3||f.lift>1){g.swing={side:f.side,x:f.x,z:f.z,lift:f.lift,angle:f.angle,tx:target.x,tz:target.z,t:0,duration:actual<.20?.12:duration,height:run?20:cross?13:mode==='shuffle'?5:9,toAngle:mix(f.side*.12,Math.sign(g.vx)*-.45,clamp(Math.abs(g.vx)/4,0,1))};}
  }
