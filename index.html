@@ -256,6 +256,7 @@ function adaptiveGait(dt,forward,side,holdingOverride=null){
  const tuckWanted=holding&&!punt&&!g.turn&&g.scoop<.15&&actual>3.15&&g.held>.40?easeDive((actual-3.15)/.95):0;
  if((g.tuck||0)<.035&&tuckWanted>.05)g.tuckSide=Math.abs(g.vx)>.55?Math.sign(g.vx):1;
  if(holding&&g.pickupGrip){g.pickupGrip.age+=dt;if(g.pickupGrip.age>.32)g.pickupGrip=null;}
+ if(g.pickupBlend){g.pickupBlend.age+=dt;if(g.pickupBlend.age>.12)g.pickupBlend=null;}
  g.tuck=damp(g.tuck||0,tuckWanted,tuckWanted>(g.tuck||0)?7:11,dt);g.tuckSide=g.tuckSide||1;
  // Damped cloth lag; purely visual, independent from collisions.
  const cloth=g.cloth??={x:0,y:0,vx:0,vy:0};
@@ -872,6 +873,7 @@ function duelTakePlayer(caught=false,oneHand=0){
  if(punt||ball.net)return false;
  const p=P(ball.x,ball.y,END+carryDepth());catchPoint=puntLocalPoint(ball.x,ball.y,ball.z);catchAt=time;
  if(oneHand&&duel.gait){const sk=skeleton(),hand=resolvedHands()[oneHand===1?1:0].hand;duel.gait.pickupGrip={side:oneHand,age:0,localX:hand.x-sk.x,localY:hand.y-sk.hipY};duel.gait.tuckSide=oneHand;duel.gait.tuck=.85;}
+ if(!caught&&duel.gait){duel.gait.pickupBlend=null;const grip=heldBallCenter();duel.gait.pickupBlend={x:catchPoint.x-grip.x,y:catchPoint.y-grip.y,age:0};}
  ball.hold=ball.held=true;ball.vx=ball.vy=ball.vz=ball.spin=0;ball.visible=true;
  if(caught)saves++;resultSaved=true;state='result';duel.stage='possession';duel.lastTouch='player';resetCharge();duelInitialAim();phaseTime=DUEL_POSSESSION;puntQueued=false;
  $('mobilePunt').hidden=inputMode!=='touch';duel.cpuOutcome=null;updateHUD();tone('save');return true;
@@ -2052,7 +2054,8 @@ function updatePose(dt){
 function resolvedHands(df=null){const sk=df?df.sk:skeleton(),hands=df?df.hands:pose.hands;return hands.map((h,i)=>armGeometry(sk,h,i?1:-1));}
 function visibleHand(h){const df=dive?diveFrame():null,i=Math.max(0,pose.hands.indexOf(h)),g=resolvedHands(df)[i],q=g.hand;if(df)return divePoint(df,q);const ax=skeleton().x,ay=582-jumpLift*.2;return {x:ax+(q.x-ax)*KEEPER_SCALE,y:ay+(q.y-ay)*KEEPER_SCALE};}
 function carryGripPoint(a,b,tuck=0,side=1,scale=1){const h=side===1?b:a;return {x:mix((a.x+b.x)/2,h.x-side*9*scale,tuck),y:mix((a.y+b.y)/2-3,h.y-12*scale,tuck)};}
-function heldBallCenter(){const a=visibleHand(pose.hands[0]),b=visibleHand(pose.hands[1]),g=distributionMode()&&!dive?duel.gait:null;const p=g?.pickupGrip,w=p?1-easeDive(p.age/.32):0;return carryGripPoint(a,b,Math.max(g?.tuck||0,w),p?.side||g?.tuckSide||1,KEEPER_SCALE);}
+function heldBallCenter(){const a=visibleHand(pose.hands[0]),b=visibleHand(pose.hands[1]),g=distributionMode()&&!dive?duel.gait:null;const p=g?.pickupGrip,w=p?1-easeDive(p.age/.32):0,q=carryGripPoint(a,b,Math.max(g?.tuck||0,w),p?.side||g?.tuckSide||1,KEEPER_SCALE),blend=g?.pickupBlend;
+ if(blend){const k=1-easeDive(blend.age/.12);q.x+=blend.x*k;q.y+=blend.y*k;}return q;}
 function syncHeldBall(){if(!ball?.hold||punt)return;const p=heldBallCenter(),z=END+carryDepth(),base=P(0,0,END);ball.x=(p.x-W/2)/base.s;ball.y=Math.max(R,(base.y-p.y)/base.s);ball.z=z;ball.vx=ball.vy=ball.vz=0;}
 function contactBall(p){const r=R*(p.s||F/(END+OFFSET)),margin={rookie:10,pro:5,elite:1}[mode],df=dive?diveFrame():null,sk=df?df.sk:skeleton(),ay=582-jumpLift*.2;
  return resolvedHands(df).some((g,i)=>{if(cam.active&&!freshHand(i))return false;const h=g.hand,q=df?divePoint(df,h):{x:sk.x+(h.x-sk.x)*KEEPER_SCALE,y:ay+(h.y-ay)*KEEPER_SCALE},angle=h.angle+(df?.theta||0),c=Math.cos(angle),sn=Math.sin(angle),dx=p.x-q.x,dy=p.y-q.y,lx=dx*c+dy*sn,ly=-dx*sn+dy*c;
