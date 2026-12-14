@@ -84,11 +84,11 @@ function carryCommand(){if(inputMode==='keyboard')return [Number(keyboard.held.h
 // a projected 2.5D skeleton. Walking has double support; running has
 // a brief toe-off/flight interval before the next heel strike.
 const GAIT_PROFILES={
- walk:{step:.285,lead:.45,lift:8,air:0,pause:.055,bob:3.2,width:29,roll:.055},
- jog:{step:.235,lead:.49,lift:17,air:.07,pause:.012,bob:5.5,width:25,roll:.073},
- run:{step:.205,lead:.54,lift:25,air:.16,pause:0,bob:8.0,width:20,roll:.085},
+ walk:{step:.245,lead:.36,lift:9,air:0,pause:.030,bob:3.2,width:29,roll:.055},
+ jog:{step:.185,lead:.38,lift:17,air:.08,pause:0,bob:5.5,width:25,roll:.073},
+ run:{step:.155,lead:.40,lift:25,air:.20,pause:0,bob:7.0,width:20,roll:.085},
  shuffle:{step:.17,lead:.42,lift:6,air:0,pause:.025,bob:2.4,width:32,roll:.035},
- cross:{step:.19,lead:.49,lift:14,air:.04,pause:.01,bob:4,width:23,roll:.065}
+ cross:{step:.155,lead:.40,lift:14,air:.12,pause:0,bob:4,width:23,roll:.065}
 };
 function gaitProfile(g,kind,dt){
  const target=GAIT_PROFILES[kind],p=g.profile??={...target};
@@ -97,7 +97,7 @@ function gaitProfile(g,kind,dt){
 }
 function gaitStep(g,f,target,duration,height,angle,profile){
  const serial=++g.serial,variation=Math.sin(serial*2.399963);
- g.swing={side:f.side,x:f.x,z:f.z,lift:f.lift,angle:f.angle,tx:target.x,tz:target.z,t:0,
+ f.grounded=false;g.swing={side:f.side,x:f.x,z:f.z,lift:f.lift,angle:f.angle,tx:target.x,tz:target.z,t:0,
   duration:duration*(1+.045*variation),height:height*(1+.065*variation),toAngle:angle,
   air:profile.air,heel:profile.air>.07?.13:.21,variation};
 }
@@ -130,29 +130,25 @@ function adaptiveGait(dt,forward,side,holdingOverride=null){
  // A foot's swing finishes before the root is advanced, so a newly
  // grounded heel supports the same frame instead of a stale ankle.
  g.contact*=Math.exp(-dt*15);g.pause=Math.max(0,g.pause-dt);
- for(const f of g.feet){f.roll=damp(f.roll||0,0,12,dt);f.grounded=true;}
+ for(const f of g.feet){f.roll=damp(f.roll||0,0,12,dt);if(!g.swing){f.grounded=true;f.lift=0;}}
  if(g.swing){
   const s=g.swing,f=g.feet.find(q=>q.side===s.side),rear=g.feet.find(q=>q.side!==s.side);
-  s.t=Math.min(1,s.t+dt/s.duration);const t=s.t;
+  // Retarget only the airborne foot; the support remains in world space.
+  const rem=Math.max(0,(1-s.t)*s.duration),pred=rem+s.duration*profile.lead;
+  if(!braking){const hx=keeperX+f.side*profile.width*Math.cos(g.heading*.65),hz=carryDepth()-f.side*Math.sin(g.heading*.65)*profile.width/scale;const tx=clamp(hx+g.vx*scale*pred,22,978),tz=clamp(hz+g.vz*pred,0,duelPlayerLimit()+.03);s.tx=damp(s.tx,tx,26,dt);s.tz=damp(s.tz,tz,26,dt);}
+  const dist=Math.hypot((rear.x-keeperX-rear.side*20)/scale,rear.z-carryDepth()),shorten=dist>.48&&profile.air<.055?1.8:1;
+  s.t=Math.min(1,s.t+dt/Math.min(s.duration,profile.step+.025)*shorten);const t=s.t;
   // Early knee flexion, a fast passing leg, then a controlled heel landing.
   const progress=t*t*(3-2*t),lift=Math.pow(Math.sin(Math.PI*t),1.05)*(1+.20*Math.sin(Math.PI*2*t));
   f.x=mix(s.x,s.tx,progress);f.z=mix(s.z,s.tz,progress);f.lift=mix(s.lift,0,progress)+s.height*lift;f.angle=mix(s.angle,s.toAngle,progress);f.grounded=false;
   f.roll=-.18*Math.sin(Math.PI*t)+s.heel*easeDive((t-.73)/.27);
   const toe=easeDive((t-.55)/.45);rear.roll=-toe*(s.air>.05?.36:.22);
-  if(s.air>.055&&t>1-s.air&&desiredSpeed>2.7){rear.grounded=false;rear.lift=2.8*Math.sin(Math.PI*clamp((t-1+s.air)/s.air,0,1));}
-  else rear.lift=0;
-  if(t>=1){f.lift=0;f.grounded=true;f.roll=s.heel;rear.lift=0;rear.grounded=true;g.next=-f.side;g.swing=null;g.contact=1;g.pause=braking?0:profile.pause;}
+  if((s.air>.055&&t>1-s.air&&desiredSpeed>2.25)||dist>.57){rear.grounded=false;rear.lift=2.5+3*Math.sin(Math.PI*clamp((t-1+s.air)/Math.max(.05,s.air),0,1));}else rear.lift=0;
+  if(t>=1){f.lift=0;f.grounded=true;f.roll=s.heel;g.next=-f.side;g.swing=null;g.contact=1;g.pause=braking||!rear.grounded?0:profile.pause;}
  }
  const oldX=keeperX,oldZ=carryDepth();
- // Predict support reach in world metres. A planted foot remains fixed
- // instead of being pulled with the pelvis at the edge of a stride.
- const support=g.swing?g.feet.find(f=>f.side!==g.swing.side):null;
- if(support?.grounded){
-  const hx=oldX+support.side*20,hz=oldZ,rx=(hx-support.x)/scale,rz=hz-support.z;
-  const nx=rx+g.vx*dt,nz=rz+g.vz*dt,reach=.66;
-  const d=Math.hypot(nx,nz),current=Math.hypot(rx,rz);
-  if(d>Math.max(reach,current)&&d>current){const limit=Math.max(reach,current),q=limit/d;g.vx=(nx*q-rx)/dt;g.vz=(nz*q-rz)/dt;}
- }
+ // The pelvis follows input velocity; stride timing adapts to the pelvis,
+ // never the other way round. An overreaching support initiates toe-off.
  carryMove(dt,g.vz/7,g.vx/7,7);
  g.vx=(keeperX-oldX)/(scale*dt);g.vz=(carryDepth()-oldZ)/dt;
  const actual=Math.hypot(g.vx,g.vz),motion=clamp(actual/2,0,1);
@@ -169,12 +165,12 @@ function adaptiveGait(dt,forward,side,holdingOverride=null){
   const target=desired(f),duration=braking?.12:profile.step;
   // Place the heel ahead of the predicted pelvis, not underneath its
   // current position. Shorten the last step naturally at the boundary.
-  const prediction=actual>.16&&!braking?duration*profile.lead:0;
+  const prediction=actual>.16&&!braking?duration*(1+profile.lead):0;
   target.x+=g.vx*scale*prediction;target.z+=g.vz*prediction;
   if(mode==='cross'&&!g.turn)target.x+=Math.sign(g.vx||1)*9;
   if(g.turn){target.x+=g.turn.x*8;target.z+=g.turn.z*.07;}
-  target.x=clamp(target.x,Math.max(22,keeperX-62),Math.min(978,keeperX+62));
-  target.z=clamp(target.z,Math.max(0,carryDepth()-.53),Math.min(duelPlayerLimit()+.03,carryDepth()+.53));
+  target.x=clamp(target.x,Math.max(22,keeperX-115),Math.min(978,keeperX+115));
+  target.z=clamp(target.z,Math.max(0,carryDepth()-1.12),Math.min(duelPlayerLimit()+.03,carryDepth()+1.12));
   if(Math.hypot(target.x-f.x,(target.z-f.z)*scale)>3.2||f.lift>1||actual>.55){
    gaitStep(g,f,target,duration,braking?4:profile.lift,mix(f.side*.10,-heading*.54,clamp(actual/2,0,1)),braking?{...profile,air:0}:profile);
   }
@@ -183,7 +179,12 @@ function adaptiveGait(dt,forward,side,holdingOverride=null){
  // Convert each physical foot point through the same camera as the grass.
  // Keep real depth for IK, separate from its perspective Y projection.
  for(const f of feet){
-  const q=g.feet.find(v=>v.side===f.side),ground=puntLocalPoint((q.x-W/2)/scale,0,END+q.z),base=P(0,0,END);
+  const q=g.feet.find(v=>v.side===f.side);
+  // Free ankles can fold under the body during flight, but a contacting
+  // shoe never slides. This also handles sudden reversal and the wall.
+  const hx=keeperX+q.side*18,hz=carryDepth(),rx=(q.x-hx)/scale,rz=q.z-hz,reach=Math.hypot(rx,rz),cap=.60;
+  if(reach>cap&&!q.grounded){const k=cap/reach;q.x=hx+rx*k*scale;q.z=clamp(hz+rz*k,0,duelPlayerLimit()+.03);}
+  const ground=puntLocalPoint((q.x-W/2)/scale,0,END+q.z),base=P(0,0,END);
   const depth=(q.z-carryDepth())*scale/KEEPER_SCALE,gy=(ground.y-base.y)/KEEPER_SCALE;
   f.step=null;f.x=ground.x;f.z=clamp(-gy/.48,-85,85);f.lift=q.lift;f.angle=q.angle+(q.roll||0)*Math.sin(heading)*.7;
   f.bio={depth,groundY:gy,heel:q.roll||0,grounded:q.grounded,heading,worldX:q.x,worldZ:q.z};
@@ -1856,7 +1857,7 @@ function resetPose(){handRead={kind:"LISTO",quality:0,pair:0};handRecoil=[0,0];s
 function updateControl(dt){let err=aim-glove;let target=clamp(err*23,-1900,1900);controlV+=clamp(target-controlV,-19000*dt,19000*dt);let step=controlV*dt;if(Math.abs(step)>Math.abs(err)&&step*err>0){glove=aim;controlV=0;}else glove=clamp(glove+step,72,928);}
 function skeleton(){const manual=!cam.active,x=keeperX+weightShift*.25+(manual?(pose.readyShift||0):0),bio=distributionMode()&&duel.gait&&!dive&&(!punt||!punt.release||punt.controlRestored)?duel.gait:null;let standingHip=421+hipDrop+pose.crouch*37+(manual?(pose.readyFlex||0):0);
  // Keep thighs and shins within their fixed anatomical reach in wide stances.
- if(pose.block<.2){for(const f of feet){const dx=(f.x-x)/KEEPER_SCALE-f.side*(ATHLETE.hip-Math.abs(gaitTurn)*5)*torsoWidth(manual&&!crossLocked&&jumpAge<0&&!lateralHop?walkYaw:0);const depth=bio&&f.bio?f.bio.depth:f.z,maxDy=Math.sqrt(Math.max(25,166*166-dx*dx-depth*depth));standingHip=Math.max(standingHip,573-f.lift-f.side*pelvisRock-maxDy);}}
+ if(pose.block<.2){for(const f of feet){const dx=(f.x-x)/KEEPER_SCALE-f.side*(ATHLETE.hip-Math.abs(gaitTurn)*5)*torsoWidth(manual&&!crossLocked&&jumpAge<0&&!lateralHop?walkYaw:0);const depth=bio&&f.bio?f.bio.depth:f.z,bx=bio&&f.bio?(f.x-x)/KEEPER_SCALE-f.side*(ATHLETE.hip-Math.abs(gaitTurn)*5)*Math.cos((bio.pelvisYaw||0)*.72):dx,maxDy=Math.sqrt(Math.max(25,164*164-bx*bx-depth*depth));standingHip=Math.max(standingHip,573-f.lift-f.side*pelvisRock-maxDy);}}
  const anim=arcadeStandingPose();
  const vm=punt?.style.sideVolley?volleyMotion(punt):null,volley=vm?.balance||0,pb=puntBody(punt);const hipY=mix(standingHip,496,pose.block)-hopLift-jumpLift+anim.flex*.65+volley*17+pb.hip;
  const kickWeight=punt?puntWeight(punt):0,kickLean=punt?punt.side*punt.style.lean*(punt.style.sideVolley?volley:puntTurn(punt)):0;const headX=x+pose.lean*25+gaitLean*26+anim.shift*anim.side*.65+kickLean+(punt?punt.side*pb.lean:0),sy=hipY-122+pose.crouch*(manual?10:4)+pose.block*5+volley*10;
