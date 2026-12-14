@@ -6,6 +6,8 @@ namespace MotionKeeper3D
     {
         public static Material Mat(Color color)
         {
+            Material baseMaterial=Resources.Load<Material>("MotionKeeperBase");
+            if(baseMaterial!=null){Material instance=new Material(baseMaterial);instance.color=color;return instance;}
             Shader shader=Shader.Find("Standard");
             if(shader==null) shader=Shader.Find("Universal Render Pipeline/Lit");
             if(shader==null) shader=Shader.Find("Sprites/Default");
