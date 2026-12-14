@@ -46,15 +46,32 @@ namespace MotionKeeper3D
         [MenuItem("Motion Keeper/Compilar para navegador (WebGL)")]
         public static void BuildWeb()
         {
+            BuildWebTo(Path.GetFullPath("Builds/WebGL"));
+        }
+
+        // GameCI calls this method in batch mode. Assets is unity/Assets,
+        // so the parent of the Unity project is the repository workspace.
+        public static void BuildWebCI()
+        {
+            string root=Path.GetFullPath(Path.Combine(Application.dataPath,"../.."));
+            BuildWebTo(Path.Combine(root,"build","WebGL","MotionKeeper3D"));
+        }
+
+        private static void BuildWebTo(string output)
+        {
             CreateScene();
             if(!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL,BuildTarget.WebGL))
                 throw new System.Exception("Instala Web Build Support en Unity Hub.");
-            // Uncompressed build avoids needing special response headers on GitHub Pages.
+            // GitHub Pages cannot set custom headers for compressed Unity files.
             PlayerSettings.WebGL.compressionFormat=WebGLCompressionFormat.Disabled;
-            Directory.CreateDirectory("Builds");
-            var report=BuildPipeline.BuildPlayer(new[]{ScenePath},"Builds/WebGL",BuildTarget.WebGL,BuildOptions.None);
-            if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception("Falló la compilación WebGL: "+report.summary.result);
-            Debug.Log("Compilación WebGL: unity/Builds/WebGL. No se publica automáticamente.");
+            PlayerSettings.WebGL.decompressionFallback=false;
+            Directory.CreateDirectory(output);
+            var report=BuildPipeline.BuildPlayer(new[]{ScenePath},output,BuildTarget.WebGL,BuildOptions.None);
+            if(report.summary.result!=BuildResult.Succeeded)
+                throw new System.Exception("Falló la compilación WebGL: "+report.summary.result);
+            if(!File.Exists(Path.Combine(output,"index.html")))
+                throw new System.Exception("El build no generó index.html.");
+            Debug.Log("Motion Keeper 3D WebGL: "+output);
         }
     }
 }
