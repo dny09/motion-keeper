@@ -1,0 +1,196 @@
+using UnityEngine;
+
+namespace MotionKeeper3D
+{
+    // Provisional 3D articulated avatar. Limb segments are generated in local
+    // space, with two-bone IK for the legs and contact points on the gloves.
+    // The locomotion interface is intended to survive replacement with an
+    // imported humanoid Animator and sport motion clips.
+    public sealed class KeeperRig : MonoBehaviour
+    {
+        private Transform hips, chest, head, visual, lUpper, lLower, rUpper, rLower;
+        private Transform lArm,lFore,rArm,rFore,lBoot,rBoot,lHand,rHand;
+        private Vector3 velocity, leftFoot, rightFoot, leftStart, rightStart, stepTarget;
+        private float held, cadence, stepAge, stepDuration, yaw, kickBlend;
+        private bool stepping, stepLeft, diving;
+        private int diveSide;
+        private float diveElevation;
+        private Vector3 grip;
+        public Vector3 Position => transform.position;
+        public Vector3 Grip => transform.TransformPoint(grip);
+
+        public static KeeperRig Create(string name,Color shirt,Color shorts)
+        {
+            GameObject obj=new GameObject(name);KeeperRig k=obj.AddComponent<KeeperRig>();
+            k.visual=new GameObject("Articulated 3D rig").transform;k.visual.SetParent(obj.transform,false);
+            Material jersey=PitchBuilder.Mat(shirt),pants=PitchBuilder.Mat(shorts),skin=PitchBuilder.Mat(new Color(.73f,.47f,.30f)),boot=PitchBuilder.Mat(new Color(.035f,.055f,.09f)),glove=PitchBuilder.Mat(new Color(.87f,.96f,.74f));
+            k.hips=k.Shape("Pelvis",PrimitiveType.Sphere,pants,new Vector3(.39f,.25f,.29f));
+            k.chest=k.Shape("Torso",PrimitiveType.Sphere,jersey,new Vector3(.47f,.58f,.32f));
+            k.head=k.Shape("Cabeza",PrimitiveType.Sphere,skin,new Vector3(.21f,.25f,.21f));
+            k.lUpper=k.Shape("Muslo L",PrimitiveType.Capsule,pants,Vector3.one);k.rUpper=k.Shape("Muslo R",PrimitiveType.Capsule,pants,Vector3.one);
+            k.lLower=k.Shape("Pantorrilla L",PrimitiveType.Capsule,jersey,Vector3.one);k.rLower=k.Shape("Pantorrilla R",PrimitiveType.Capsule,jersey,Vector3.one);
+            k.lArm=k.Shape("Brazo L",PrimitiveType.Capsule,jersey,Vector3.one);k.rArm=k.Shape("Brazo R",PrimitiveType.Capsule,jersey,Vector3.one);
+            k.lFore=k.Shape("Antebrazo L",PrimitiveType.Capsule,jersey,Vector3.one);k.rFore=k.Shape("Antebrazo R",PrimitiveType.Capsule,jersey,Vector3.one);
+            k.lBoot=k.Shape("Bota L",PrimitiveType.Cube,boot,new Vector3(.125f,.09f,.27f));k.rBoot=k.Shape("Bota R",PrimitiveType.Cube,boot,new Vector3(.125f,.09f,.27f));
+            k.lHand=k.Shape("Guante L",PrimitiveType.Sphere,glove,new Vector3(.15f,.17f,.16f));k.rHand=k.Shape("Guante R",PrimitiveType.Sphere,glove,new Vector3(.15f,.17f,.16f));
+            return k;
+        }
+        Transform Shape(string name,PrimitiveType type,Material mat,Vector3 scale)
+        {
+            GameObject o=GameObject.CreatePrimitive(type);o.name=name;o.transform.SetParent(visual,false);o.transform.localScale=scale;
+            o.GetComponent<Renderer>().sharedMaterial=mat;Collider c=o.GetComponent<Collider>();if(c!=null){c.enabled=false;Destroy(c);}return o.transform;
+        }
+        public void ResetAt(Vector3 p,float facing)
+        {
+            transform.position=p;transform.rotation=Quaternion.Euler(0,facing,0);yaw=facing;
+            velocity=Vector3.zero;held=cadence=stepAge=kickBlend=0;stepping=diving=false;stepLeft=true;
+            leftFoot=p+transform.right*-.14f;rightFoot=p+transform.right*.14f;
+            leftFoot.y=rightFoot.y=.065f;Pose(false,0,0,0);
+        }
+        public void FaceField(bool rival)
+        {
+            yaw=Mathf.MoveTowardsAngle(yaw,rival?180:0,18);
+            transform.rotation=Quaternion.Euler(0,yaw,0);
+        }
+        public void Move(Vector3 input,float dt,bool holding,int side)
+        {
+            float speed=velocity.magnitude;
+            held=input.sqrMagnitude>.04f?held+dt:0;
+            float targetSpeed=(holding?4.85f:5.8f)*Mathf.Lerp(.40f,1,Mathf.SmoothStep(0,1,Mathf.Clamp01(held/.52f)));
+            Vector3 wish=input*targetSpeed;
+            float accel=Vector3.Dot(velocity,wish)<0?26f:input.sqrMagnitude<.02f?22f:16f;
+            velocity=Vector3.MoveTowards(velocity,wish,accel*dt);
+            Vector3 prev=transform.position,p=prev+velocity*dt;
+            p.x=Mathf.Clamp(p.x,-MotionKeeperGame.HalfWidth+.36f,MotionKeeperGame.HalfWidth-.36f);
+            p.z=side<0?Mathf.Clamp(p.z,-MotionKeeperGame.HalfLength+.38f,-.55f):Mathf.Clamp(p.z,.55f,MotionKeeperGame.HalfLength-.38f);
+            transform.position=p;velocity=(p-prev)/dt;speed=velocity.magnitude;
+            if(speed>.25f)yaw=Mathf.MoveTowardsAngle(yaw,Mathf.Atan2(velocity.x,velocity.z)*Mathf.Rad2Deg,540*dt);
+            transform.rotation=Quaternion.Euler(0,yaw,0);
+            float stride=Mathf.Lerp(.29f,.16f,Mathf.Clamp01(speed/5));
+            if(!stepping)
+            {
+                Vector3 f=stepLeft?leftFoot:rightFoot;
+                Vector3 desired=p+transform.right*(stepLeft?-.13f:.13f)+velocity*stride*.75f;
+                desired.y=.065f;
+                if(Vector3.Distance(f,desired)>.075f)
+                {
+                    stepping=true;stepAge=0;stepDuration=stride;leftStart=leftFoot;rightStart=rightFoot;stepTarget=desired;
+                }
+            }
+            float phase=0;
+            if(stepping)
+            {
+                stepAge+=dt;phase=Mathf.Clamp01(stepAge/stepDuration);
+                Vector3 desired=p+transform.right*(stepLeft?-.13f:.13f)+velocity*(stepDuration-stepAge+.075f);
+                desired.y=.065f;stepTarget=Vector3.Lerp(stepTarget,desired,Mathf.Clamp01(dt*18));
+                Vector3 f=Vector3.Lerp(stepLeft?leftStart:rightStart,stepTarget,Mathf.SmoothStep(0,1,phase));
+                f.y+=Mathf.Sin(Mathf.PI*phase)*Mathf.Lerp(.055f,.20f,Mathf.Clamp01(speed/5));
+                if(stepLeft)leftFoot=f;else rightFoot=f;
+                if(phase>=1){stepping=false;stepLeft=!stepLeft;}
+            }
+            cadence+=dt*speed;
+            kickBlend=Mathf.MoveTowards(kickBlend,0,dt*5);
+            Pose(holding,speed,phase,stepLeft?-1:1);
+        }
+        void Pose(bool holding,float speed,float phase,int sign)
+        {
+            float moving=Mathf.Clamp01(speed/4.8f),stride=stepping?Mathf.Sin(Mathf.PI*phase):0;
+            float dip=(1-moving)*.035f+stride*.035f, hipY=.93f-dip;
+            visual.localRotation=Quaternion.Euler(moving*8,0,-velocity.x*.5f);
+            visual.localPosition=Vector3.zero;
+            hips.localPosition=new Vector3(0,hipY,0);
+            chest.localPosition=new Vector3(0,hipY+.34f,.045f*moving);
+            chest.localRotation=Quaternion.Euler(0,-sign*stride*8*moving,sign*stride*3);
+            head.localPosition=new Vector3(0,hipY+.72f,.04f*moving);
+            head.localRotation=Quaternion.Euler(-moving*4,sign*stride*4,0);
+            Vector3 lf=visual.InverseTransformPoint(leftFoot),rf=visual.InverseTransformPoint(rightFoot);
+            Leg(-1,lf,hipY,lUpper,lLower,lBoot);Leg(1,rf,hipY,rUpper,rLower,rBoot);
+            float one=holding?Mathf.SmoothStep(0,1,Mathf.InverseLerp(3.0f,4.3f,speed)):0;
+            Vector3 lh=new Vector3(-.27f,hipY+.17f,.20f+sign*stride*.20f*moving),rh=new Vector3(.27f,hipY+.17f,.20f-sign*stride*.20f*moving);
+            if(holding)
+            {
+                lh=Vector3.Lerp(new Vector3(-.105f,hipY+.25f,.30f),new Vector3(-.33f,hipY+.15f,.02f+sign*stride*.22f),one);
+                rh=Vector3.Lerp(new Vector3(.105f,hipY+.25f,.30f),new Vector3(.31f,hipY+.13f,.19f),one);
+            }
+            Arms(lh,rh,hipY);
+            Vector3 gripLocal=Vector3.Lerp((lh+rh)*.5f+Vector3.forward*.025f,rh+new Vector3(-.07f,.085f,.025f),one);
+            grip=transform.InverseTransformPoint(visual.TransformPoint(gripLocal));
+        }
+        static void Segment(Transform t,Vector3 a,Vector3 b,float width)
+        {
+            Vector3 d=b-a;t.localPosition=(a+b)*.5f;t.localRotation=d.sqrMagnitude>.000001f?Quaternion.FromToRotation(Vector3.up,d.normalized):Quaternion.identity;
+            t.localScale=new Vector3(width,Mathf.Max(.035f,d.magnitude*.5f),width);
+        }
+        static Vector3 Knee(Vector3 hip,Vector3 ankle,float a,float b,Vector3 pole)
+        {
+            Vector3 d=ankle-hip;float length=Mathf.Clamp(d.magnitude,.03f,a+b-.001f);
+            Vector3 n=d.sqrMagnitude>.0001f?d.normalized:Vector3.down;
+            Vector3 v=Vector3.ProjectOnPlane(pole,n).normalized;
+            if(v.sqrMagnitude<.001f)v=Vector3.forward;
+            float along=(a*a-b*b+length*length)/(2*length),bend=Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
+            return hip+n*along+v*bend;
+        }
+        void Leg(int side,Vector3 ankle,float hipY,Transform upper,Transform lower,Transform boot)
+        {
+            Vector3 hip=new Vector3(side*.125f,hipY,0),delta=ankle-hip;
+            if(delta.magnitude>.86f)ankle=hip+delta.normalized*.86f;
+            Vector3 knee=Knee(hip,ankle,.45f,.42f,Vector3.forward);
+            Segment(upper,hip,knee,.205f);Segment(lower,knee,ankle,.135f);
+            boot.localPosition=ankle+new Vector3(0,-.018f,.065f);boot.localRotation=Quaternion.Euler(stepping&&side==(stepLeft?-1:1)?-15*Mathf.Sin(Mathf.PI*stepAge/Mathf.Max(.01f,stepDuration)):0,0,0);
+        }
+        void Arms(Vector3 left,Vector3 right,float hipY)
+        {
+            for(int i=0;i<2;i++)
+            {
+                int side=i==0?-1:1;Vector3 shoulder=new Vector3(side*.24f,hipY+.53f,0),hand=i==0?left:right;
+                Vector3 d=hand-shoulder;if(d.magnitude>.57f)hand=shoulder+d.normalized*.57f;
+                Vector3 elbow=Knee(shoulder,hand,.31f,.29f,new Vector3(side*.4f,-1,-.6f));
+                Segment(i==0?lArm:rArm,shoulder,elbow,.115f);Segment(i==0?lFore:rFore,elbow,hand,.09f);
+                (i==0?lHand:rHand).localPosition=hand;
+            }
+        }
+        public void KickPose(int style,float age,float contact)
+        {
+            float t=Mathf.Clamp01(age/contact),chamber=Mathf.Sin(Mathf.PI*t);
+            float hipY=.91f-.04f*chamber;
+            visual.localRotation=Quaternion.Euler(style==1?12*chamber:-7*chamber,style==3?50*t:style==0?24*t:0,style==3?-25*t:0);
+            Vector3 support=visual.InverseTransformPoint(leftFoot);
+            Vector3 strike=Vector3.Lerp(new Vector3(.16f,.08f,-.35f),new Vector3(style==3?.42f:.18f,style==3?.66f:style==2?.40f:.13f,.58f),t);
+            strike.y+=chamber*.19f;Leg(-1,support,hipY,lUpper,lLower,lBoot);Leg(1,strike,hipY,rUpper,rLower,rBoot);
+            Arms(new Vector3(-.43f,1.14f,.14f),new Vector3(.23f,1.02f,.41f),hipY);
+        }
+        public Vector3 DropPoint(int style,float t)
+        {
+            Vector3 end=new Vector3(style==3?.42f:.18f,style==3?.68f:style==2?.42f:.13f,.62f);
+            Vector3 start=new Vector3(.12f,1.24f,.35f);
+            Vector3 point=Vector3.Lerp(start,end,t);
+            if(style==1)point.y=t<.80f?Mathf.Lerp(start.y,.11f,t/.8f):Mathf.Lerp(.11f,.17f,(t-.8f)/.2f);
+            return transform.TransformPoint(point);
+        }
+        public void FinishKick(){kickBlend=1;}
+        public void BeginDive(int side,int height){diving=true;diveSide=side;diveElevation=height;velocity=Vector3.zero;}
+        public void Dive(Vector3 dir,float height,float age,float dt,int side)
+        {
+            float fly=Mathf.Sin(Mathf.PI*Mathf.Clamp01(age/.65f)),recover=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.56f,.95f,age));
+            Vector3 p=Position+dir*Mathf.Lerp(4.4f,0,Mathf.Clamp01(age/.60f))*dt;
+            p.x=Mathf.Clamp(p.x,-4.13f,4.13f);p.z=Mathf.Clamp(p.z,-12.62f,-.55f);transform.position=p;
+            transform.rotation=Quaternion.identity;yaw=0;
+            visual.localPosition=Vector3.up*fly*(height>0?.63f:height<0?.12f:.34f);
+            visual.localRotation=Quaternion.Euler(0,0,-diveSide*80*(1-recover)*Mathf.SmoothStep(0,1,Mathf.Clamp01(age/.22f)));
+            float y=.90f;hips.localPosition=new Vector3(0,y,0);chest.localPosition=new Vector3(0,y+.34f,0);head.localPosition=new Vector3(0,y+.72f,0);
+            Leg(-1,new Vector3(-.18f,.13f,-.14f),y,lUpper,lLower,lBoot);Leg(1,new Vector3(.20f,.16f,.10f),y,rUpper,rLower,rBoot);
+            Arms(new Vector3(-.12f,y+.91f,.10f),new Vector3(.12f,y+.91f,.10f),y);
+        }
+        public void EndDive(){if(!diving)return;diving=false;leftFoot=Position+transform.right*-.14f;rightFoot=Position+transform.right*.14f;leftFoot.y=rightFoot.y=.065f;stepping=false;visual.localRotation=Quaternion.identity;visual.localPosition=Vector3.zero;}
+        public bool TryReach(Vector3 p,float speed,bool grabCommand,bool inDive,out bool grab)
+        {
+            grab=false;
+            Vector3 local=transform.InverseTransformPoint(p);
+            if(p.y<.50f&&speed<5.8f&&Mathf.Abs(local.z)<.66f&&Mathf.Abs(local.x)<.63f){grab=true;return true;}
+            float gloveDistance=Mathf.Min(Vector3.Distance(p,lHand.position),Vector3.Distance(p,rHand.position));
+            if(gloveDistance<.28f){grab=(grabCommand||inDive)&&speed<22f;return true;}
+            if(Vector3.Distance(p,chest.position)<.34f){grab=grabCommand&&speed<12f;return true;}
+            return false;
+        }
+    }
+}
