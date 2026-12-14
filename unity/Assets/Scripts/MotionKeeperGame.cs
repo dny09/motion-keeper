@@ -16,8 +16,8 @@ namespace MotionKeeper3D
         private Camera matchCamera;
         private int technique, aimCol = 1, aimRow = 1, us, them, attempts;
         private float charge, holdAge, releaseTimer, resetTimer, diveAge, catchCooldown;
-        private bool charging, kicking, finished, bouncePending;
-        private float kickPower, lastSpeed, bounceTimer;
+        private bool charging, kicking, finished;
+        private float kickPower, lastSpeed;
         private int kickTechnique, kickCol, kickRow, diveDir;
         private float diveHeight;
         private Vector3 moveInput, previousBall, diveVector;
@@ -58,7 +58,7 @@ namespace MotionKeeper3D
 
         void RestartPossession(bool ours)
         {
-            kicking = charging = bouncePending = false;
+            kicking = charging = false;
             charge = releaseTimer = diveAge = resetTimer = 0;
             catchCooldown = .12f; holdAge = 0;
             SetOwner(ours ? Possession.Player : Possession.Rival);
@@ -70,7 +70,7 @@ namespace MotionKeeper3D
             bool held = next == Possession.Player || next == Possession.Rival;
             if (held)
             {
-                ball.linearVelocity = Vector3.zero; ball.angularVelocity = Vector3.zero;
+                if (!ball.isKinematic) { ball.linearVelocity = Vector3.zero; ball.angularVelocity = Vector3.zero; }
                 ball.isKinematic = true; ball.detectCollisions = false;
                 ball.position = (next == Possession.Player ? player : rival).Grip;
                 previousBall = ball.position;
@@ -114,7 +114,7 @@ namespace MotionKeeper3D
             if (kicking || owner!=Possession.Player) return;
             charging=false; kicking=true; kickPower=power;
             kickTechnique=technique; kickCol=aimCol; kickRow=aimRow;
-            releaseTimer=0; bouncePending=false;
+            releaseTimer=0;
             player.FaceField(false);
         }
 
@@ -164,7 +164,7 @@ namespace MotionKeeper3D
                     float release=kickTechnique==1?.18f:.24f;
                     float contact=kickTechnique==1?.52f:kickTechnique==3?.46f:.48f;
                     player.KickPose(kickTechnique,releaseTimer,contact);
-                    if (!bouncePending && releaseTimer>=release && releaseTimer<contact)
+                    if (releaseTimer>=release && releaseTimer<contact)
                     {
                         // The drop is visual and timed; the ball stays linked to
                         // the kicking motion until actual release at contact.
@@ -176,6 +176,7 @@ namespace MotionKeeper3D
                     {
                         Vector3 from=player.DropPoint(kickTechnique,1);
                         Vector3 target=AimTarget(kickCol,kickRow,true);
+                        from.z=Mathf.Min(from.z,-.15f); // Contact must remain in the player's half.
                         Launch(from,target,kickTechnique,kickPower);
                         lastSpeed=ball.linearVelocity.magnitude*3.6f; attempts++;
                         kicking=false; player.FinishKick(); catchCooldown=.38f;
@@ -190,7 +191,7 @@ namespace MotionKeeper3D
                 if (holdAge>1.15f)
                 {
                     float tx=player.Position.x>0?-2.7f:2.7f;
-                    Launch(rival.Grip,new Vector3(tx,.65f,-HalfLength),holdAge>1.5f?2:0,.65f);
+                    Launch(new Vector3(rival.Grip.x,rival.Grip.y,Mathf.Max(.15f,rival.Grip.z)),new Vector3(tx,.65f,-HalfLength),holdAge>1.5f?2:0,.65f);
                     catchCooldown=.32f;
                 }
                 return;
