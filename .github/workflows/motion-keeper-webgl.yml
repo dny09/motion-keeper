@@ -1,0 +1,100 @@
+name: Motion Keeper 3D - WebGL
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publicar HTML y 3D juntos en GitHub Pages (requiere Pages > GitHub Actions)'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - 'unity/**'
+      - '.github/workflows/motion-keeper-webgl.yml'
+permissions:
+  contents: read
+concurrency:
+  group: motion-keeper-webgl
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar activación de Unity Personal
+        id: license
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [[ -n "$UNITY_LICENSE" && -n "$UNITY_EMAIL" && -n "$UNITY_PASSWORD" ]]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo '::notice::Falta activar Unity Personal y configurar los tres secrets del repositorio. No se ha compilado el juego.'
+            if [[ "$GITHUB_EVENT_NAME" == 'workflow_dispatch' ]]; then exit 1; fi
+          fi
+      - name: Compilar WebGL con Unity 6
+        if: steps.license.outputs.ready == 'true'
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity
+          unityVersion: 6000.0.87f1
+          targetPlatform: WebGL
+          buildMethod: MotionKeeper3D.MotionKeeperSetup.BuildWebCI
+          versioning: None
+          buildName: MotionKeeper3D
+          buildsPath: build
+      - name: Verificar archivos de compilación
+        if: steps.license.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=build/WebGL/MotionKeeper3D
+          test -s "$root/index.html"
+          test -n "$(find "$root/Build" -type f -name '*.wasm' -size +0c -print -quit)"
+          test -n "$(find "$root/Build" -type f -name '*.data' -size +0c -print -quit)"
+          test -n "$(find "$root/Build" -type f -name '*.loader.js' -size +0c -print -quit)"
+          du -sh "$root"
+      - name: Guardar WebGL descargable
+        if: steps.license.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: motion-keeper-3d-webgl
+          path: build/WebGL/MotionKeeper3D
+          if-no-files-found: error
+      - name: Preparar sitio sin sustituir el HTML
+        if: steps.license.outputs.ready == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish
+        shell: bash
+        run: |
+          mkdir -p _site/3d
+          cp index.html _site/index.html
+          cp -a build/WebGL/MotionKeeper3D/. _site/3d/
+          touch _site/.nojekyll
+          cmp index.html _site/index.html
+      - name: Empaquetar GitHub Pages
+        if: steps.license.outputs.ready == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar ambos juegos
+        id: deployment
+        uses: actions/deploy-pages@v4
