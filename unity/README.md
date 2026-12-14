@@ -1,0 +1,35 @@
+# Motion Keeper 3D — 0.1.0
+
+Primer prototipo nativo de Unity. Vive en `unity/` del mismo repositorio; el `index.html` de la raíz continúa siendo el juego HTML de producción.
+
+## Abrir y jugar
+
+1. Instala Unity Hub y Unity **6000.0.87f1 (Unity 6.0 LTS)**, o una revisión compatible de 6000.0. Para publicar en navegador agrega Web Build Support.
+2. Clona este repositorio. En Unity Hub elige Add / Add project from disk y selecciona la carpeta `unity`, no la raíz.
+3. En la primera importación, el editor genera `Assets/Scenes/MotionKeeper.unity`. Si no se abre automáticamente, usa **Motion Keeper > Preparar escena**.
+4. Presiona Play. La cancha, portero, balón, cámara y rival se crean en ejecución. La escena editada sólo contiene el controlador inicial.
+
+### Controles (teclado)
+
+- Flechas: avanzar, regresar y desplazarse lateralmente.
+- QWE / ASD / ZXC: nueve direcciones al tener el balón; sin posesión, estirada (S para sujetar).
+- 1: lateral controlado; 2: bote pronto; 3: frontal bombeado; 4: lateral tendido.
+- Mantén Espacio para cargar; suelta para despejar. Sin balón, Espacio realiza un lance.
+- F1: práctica de despejes; F2: GK vs GK contra CPU, primero a tres goles; R: reiniciar.
+
+## Arquitectura
+
+- `MotionKeeperGame.cs`: sesión, entradas, posesión, recogida, lanzamiento balístico, marcador, rival inicial, cámara y HUD lateral.
+- `KeeperRig.cs`: personaje provisional 3D, locomoción acelerada, orientación real, pasos con posiciones de contacto, IK de dos huesos, brazos, lances y poses de golpeo.
+- `PitchBuilder.cs`: cancha métrica, portería, colisiones, iluminación y Rigidbody del balón.
+- `MotionKeeperSetup.cs`: prepara escena y compilación WebGL.
+
+## Compilación y publicación
+
+En Unity, selecciona Motion Keeper > Compilar para navegador (WebGL). El resultado queda en `unity/Builds/WebGL/` (ignorado en Git). Para desplegar en el mismo GitHub Pages, publica el contenido de esa carpeta bajo una ruta separada, por ejemplo `3d/`, sin reemplazar `index.html`. Hasta que exista una compilación real, no hay URL jugable de Unity.
+
+## Estado y límites
+
+Prototipo inicial, sin modelos ni clips comerciales: utiliza un rig construido con primitivas y animación procedural. Se eligió Built-in Render Pipeline sin paquetes externos para minimizar dependencias de importación; la migración a URP y a un humanoide con Animator, clips y Blend Trees será el siguiente paso. Las cuatro técnicas tienen trayectoria y poses iniciales, no una simulación completa del golpeo o del bote. El CPU, la red y las recogidas son básicos. Teclado implementado; mando, táctil, replay, opciones de clima y todas las mecánicas avanzadas del HTML quedan pendientes.
+
+Validación: código y estructura revisados estáticamente. **Aún no compilado ni ejecutado en Unity**. No se ha generado WebGL ni publicado un build. El proyecto HTML permanece intacto.
