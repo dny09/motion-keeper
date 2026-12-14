@@ -14,7 +14,7 @@ namespace MotionKeeper3D
         {
             EditorApplication.delayCall+=()=>{
                 if(EditorApplication.isPlayingOrWillChangePlaymode||Application.isBatchMode)return;
-                if(!File.Exists(ScenePath))CreateScene();
+                if (!SessionState.GetBool("MotionKeeper.Opened",false)) { SessionState.SetBool("MotionKeeper.Opened",true); if (!File.Exists(ScenePath) || string.IsNullOrEmpty(EditorSceneManager.GetActiveScene().path)) CreateScene(); }
             };
         }
         [MenuItem("Motion Keeper/Preparar escena")]
@@ -33,6 +33,14 @@ namespace MotionKeeper3D
             PlayerSettings.companyName="Motion Keeper";
             PlayerSettings.bundleVersion=MotionKeeperGame.Version;
             PlayerSettings.colorSpace=ColorSpace.Linear;
+            // Keep the Standard shader reachable in player builds via a Resources material.
+            const string materialPath="Assets/Resources/MotionKeeperBase.mat";
+            if(!Directory.Exists("Assets/Resources"))Directory.CreateDirectory("Assets/Resources");
+            if(AssetDatabase.LoadAssetAtPath<Material>(materialPath)==null)
+            {
+                Shader shader=Shader.Find("Standard");
+                if(shader!=null)AssetDatabase.CreateAsset(new Material(shader),materialPath);
+            }
             AssetDatabase.SaveAssets();
         }
         [MenuItem("Motion Keeper/Compilar para navegador (WebGL)")]
