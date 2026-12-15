@@ -106,7 +106,8 @@ namespace MotionKeeper3D
             head.localRotation=Quaternion.Euler(-moving*4,sign*stride*4,0);
             Vector3 lf=visual.InverseTransformPoint(leftFoot),rf=visual.InverseTransformPoint(rightFoot);
             Leg(-1,lf,hipY,lUpper,lLower,lBoot);
-            Leg(1,Vector3.Lerp(rf,new Vector3(.50f,.13f,.56f),lateralRecover),hipY,rUpper,rLower,rBoot);
+            Leg(1,Vector3.Lerp(rf,new Vector3(.50f,.54f,.56f),lateralRecover),hipY,rUpper,rLower,rBoot);
+            if(lateralRecover>0)rBoot.localRotation=Quaternion.Slerp(rBoot.localRotation,Quaternion.Euler(12,-20,0),lateralRecover);
             float one=holding?Mathf.SmoothStep(0,1,Mathf.InverseLerp(3.0f,4.3f,speed)):0;
             Vector3 lh=new Vector3(-.27f,hipY+.17f,.20f+sign*stride*.20f*moving),rh=new Vector3(.27f,hipY+.17f,.20f-sign*stride*.20f*moving);
             if(holding)
@@ -161,7 +162,7 @@ namespace MotionKeeper3D
             visual.localPosition=style==3?Vector3.left*(.10f*chamber):Vector3.zero;
             Vector3 support=visual.InverseTransformPoint(leftFoot);
             if(style==3)support+=new Vector3(-.14f,0,.08f);
-            Vector3 strike=Vector3.Lerp(new Vector3(.16f,.08f,-.35f),new Vector3(style==3?.50f:.18f,style==3?.13f:style==2?.40f:.13f,.58f),t);
+            Vector3 strike=Vector3.Lerp(new Vector3(.16f,.08f,-.35f),new Vector3(style==3?.50f:.18f,style==3?.54f:style==2?.40f:.13f,.58f),t);
             strike.y+=chamber*(style==3?.07f:.19f);Leg(-1,support,hipY,lUpper,lLower,lBoot);Leg(1,strike,hipY,rUpper,rLower,rBoot);
             if(style==3)
             {
@@ -178,7 +179,7 @@ namespace MotionKeeper3D
         }
         public Vector3 DropPoint(int style,float t)
         {
-            Vector3 end=new Vector3(style==3?.50f:.18f,style==3?.20f:style==2?.42f:.13f,.62f);
+            Vector3 end=new Vector3(style==3?.50f:.18f,style==3?.64f:style==2?.42f:.13f,.62f);
             Vector3 start=style==3?new Vector3(.30f,1.15f,.36f):new Vector3(.12f,1.24f,.35f);
             Vector3 point=Vector3.Lerp(start,end,t);
             if(style==1)point.y=t<.80f?Mathf.Lerp(start.y,.11f,t/.8f):Mathf.Lerp(.11f,.17f,(t-.8f)/.2f);
