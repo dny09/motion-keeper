@@ -97,7 +97,7 @@ namespace MotionKeeper3D
             float moving=Mathf.Clamp01(speed/4.8f),stride=stepping?Mathf.Sin(Mathf.PI*phase):0;
             float dip=(1-moving)*.035f+stride*.035f, hipY=.93f-dip;
             float lateralRecover=recoveryStyle==3?kickBlend:0;
-            visual.localRotation=Quaternion.Euler(moving*8-lateralRecover*9,-lateralRecover*18,-velocity.x*.5f-lateralRecover*14);
+            visual.localRotation=Quaternion.Euler(moving*8-lateralRecover*9,-lateralRecover*20,-velocity.x*.5f+lateralRecover*12);
             visual.localPosition=Vector3.zero;
             hips.localPosition=new Vector3(0,hipY,0);
             chest.localPosition=new Vector3(0,hipY+.34f,.045f*moving);
@@ -157,20 +157,32 @@ namespace MotionKeeper3D
         {
             float t=Mathf.Clamp01(age/contact),chamber=Mathf.Sin(Mathf.PI*t);
             float hipY=.91f-.04f*chamber;
-            visual.localRotation=Quaternion.Euler(style==1?12*chamber:style==3?-10*chamber:-7*chamber,style==3?-18*t:style==0?24*t:0,style==3?-16*chamber:0);
+            visual.localRotation=Quaternion.Euler(style==1?12*chamber:style==3?-10*chamber:-7*chamber,style==3?-20*t:style==0?24*t:0,style==3?12*chamber:0);
+            visual.localPosition=style==3?Vector3.left*(.10f*chamber):Vector3.zero;
             Vector3 support=visual.InverseTransformPoint(leftFoot);
-            if(style==3)support+=Vector3.left*.12f;
+            if(style==3)support+=new Vector3(-.14f,0,.08f);
             Vector3 strike=Vector3.Lerp(new Vector3(.16f,.08f,-.35f),new Vector3(style==3?.50f:.18f,style==3?.13f:style==2?.40f:.13f,.58f),t);
             strike.y+=chamber*(style==3?.07f:.19f);Leg(-1,support,hipY,lUpper,lLower,lBoot);Leg(1,strike,hipY,rUpper,rLower,rBoot);
-            Arms(new Vector3(-.43f,1.14f,.14f),new Vector3(.23f,1.02f,.41f),hipY);
+            if(style==3)
+            {
+                rBoot.localRotation=Quaternion.Euler(12,-20,0);
+                chest.localRotation=Quaternion.Euler(0,-12*t,8*chamber);
+                head.localRotation=Quaternion.Euler(8,18,0);
+                float release=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.50f,.72f,t));
+                Vector3 left=Vector3.Lerp(new Vector3(.02f,1.17f,.34f),new Vector3(-.44f,1.13f,.08f),release);
+                Vector3 right=Vector3.Lerp(new Vector3(.40f,1.15f,.36f),new Vector3(.48f,1.08f,.15f),release);
+                Arms(left,right,hipY);
+                grip=transform.InverseTransformPoint(visual.TransformPoint((lHand.localPosition+rHand.localPosition)*.5f));
+            }
+            else Arms(new Vector3(-.43f,1.14f,.14f),new Vector3(.23f,1.02f,.41f),hipY);
         }
         public Vector3 DropPoint(int style,float t)
         {
             Vector3 end=new Vector3(style==3?.50f:.18f,style==3?.20f:style==2?.42f:.13f,.62f);
-            Vector3 start=new Vector3(.12f,1.24f,.35f);
+            Vector3 start=style==3?new Vector3(.30f,1.15f,.36f):new Vector3(.12f,1.24f,.35f);
             Vector3 point=Vector3.Lerp(start,end,t);
             if(style==1)point.y=t<.80f?Mathf.Lerp(start.y,.11f,t/.8f):Mathf.Lerp(.11f,.17f,(t-.8f)/.2f);
-            return transform.TransformPoint(point);
+            return style==3?visual.TransformPoint(point):transform.TransformPoint(point);
         }
         public void FinishKick(int style){kickBlend=1;recoveryStyle=style;}
         public void BeginDive(int side,int height){diving=true;diveSide=side;diveElevation=height;velocity=Vector3.zero;}
