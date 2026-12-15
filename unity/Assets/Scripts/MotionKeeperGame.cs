@@ -15,7 +15,7 @@ namespace MotionKeeper3D
         private Rigidbody ball;
         private Camera matchCamera;
         private int technique, aimCol = 1, aimRow = 1, us, them, attempts;
-        private float charge, holdAge, releaseTimer, resetTimer, diveAge, catchCooldown;
+        private float charge, holdAge, releaseTimer, resetTimer, diveAge, catchCooldown, recoveryTimer;
         private bool charging, kicking, finished;
         private float kickPower, lastSpeed;
         private int kickTechnique, kickCol, kickRow, diveDir;
@@ -59,7 +59,7 @@ namespace MotionKeeper3D
         void RestartPossession(bool ours)
         {
             kicking = charging = false;
-            charge = releaseTimer = diveAge = resetTimer = 0;
+            charge = releaseTimer = diveAge = resetTimer = recoveryTimer = 0;
             catchCooldown = .12f; holdAge = 0;
             SetOwner(ours ? Possession.Player : Possession.Rival);
         }
@@ -93,7 +93,7 @@ namespace MotionKeeper3D
                 0, (Input.GetKey(KeyCode.UpArrow)?1:0)-(Input.GetKey(KeyCode.DownArrow)?1:0));
             moveInput = Vector3.ClampMagnitude(moveInput,1);
             for (int i=0;i<4;i++) if (Input.GetKeyDown(techKeys[i])) technique=i;
-            if (owner == Possession.Player && !kicking)
+            if (owner == Possession.Player && !kicking && recoveryTimer<=0)
             {
                 for (int i=0;i<9;i++) if (Input.GetKeyDown(aimKeys[i])) { aimCol=i%3; aimRow=i/3; }
                 if (Input.GetKeyDown(KeyCode.Space)) { charging=true; charge=0; }
@@ -130,6 +130,7 @@ namespace MotionKeeper3D
             if (ball==null || finished) return;
             float dt=Time.fixedDeltaTime;
             catchCooldown=Mathf.Max(0,catchCooldown-dt);
+            recoveryTimer=Mathf.Max(0,recoveryTimer-dt);
             holdAge+=dt;
             bool holding=owner==Possession.Player;
             if (owner==Possession.Goal)
@@ -151,7 +152,7 @@ namespace MotionKeeper3D
             }
             else
             {
-                player.Move(kicking?moveInput*.42f:moveInput,dt,holding,-1);
+                player.Move(kicking?moveInput*.42f:recoveryTimer>0?moveInput*.55f:moveInput,dt,holding,-1);
                 if (kicking) player.FaceField(false);
             }
             if (mode==Mode.Duel) UpdateRival(dt);
@@ -176,10 +177,16 @@ namespace MotionKeeper3D
                     {
                         Vector3 from=player.DropPoint(kickTechnique,1);
                         Vector3 target=AimTarget(kickCol,kickRow,true);
+                        if(kickTechnique==3)
+                        {
+                            float spread=.12f+2.1f*kickPower*kickPower;
+                            target.x=Mathf.Clamp(target.x+Random.Range(-spread,spread),-HalfWidth+.25f,HalfWidth-.25f);
+                        }
                         from.z=Mathf.Min(from.z,-.15f); // Contact must remain in the player's half.
                         Launch(from,target,kickTechnique,kickPower);
                         lastSpeed=ball.linearVelocity.magnitude*3.6f; attempts++;
-                        kicking=false; player.FinishKick(); catchCooldown=.38f;
+                        kicking=false; player.FinishKick(kickTechnique); catchCooldown=.38f;
+                        if(kickTechnique==3)recoveryTimer=.55f;
                     }
                 }
                 else ball.MovePosition(player.Grip);
@@ -270,7 +277,14 @@ namespace MotionKeeper3D
             SetOwner(Possession.Free);
             ball.position=from;
             previousBall=from;
-            ball.linearVelocity=new Vector3(delta.x/flight,(delta.y+.5f*9.81f*flight*flight)/flight,delta.z/flight);
+            if(style==3)
+            {
+                Vector2 ground=new Vector2(delta.x,delta.z).normalized;
+                ball.linearVelocity=new Vector3(ground.x*pace,.55f+power*.35f,ground.y*pace);
+            }
+            else ball.linearVelocity=new Vector3(delta.x/flight,(delta.y+.5f*9.81f*flight*flight)/flight,delta.z/flight);
+            ball.GetComponent<SphereCollider>().material.bounciness=style==3?.22f:.59f;
+            ball.linearDamping=style==3?.14f:.08f;
             ball.angularVelocity=new Vector3(style==1?18:style==2?-13:8,style==3?12:0,0);
             holdAge=0;
         }
@@ -349,6 +363,13 @@ namespace MotionKeeper3D
             Panel(new Rect(right+4,314,side-32,9),card);
             Panel(new Rect(right+4,314,(side-32)*power,9),lime);
             GUI.Label(new Rect(right+4,335,side-32,43),"Mantén ESPACIO\ny suelta",smallStyle);
+            if(technique==3)
+            {
+                int precision=Mathf.RoundToInt(100f-45f*power*power);
+                GUI.color=lime;
+                GUI.Label(new Rect(right+4,371,side-32,18),"PRECISIÓN  "+precision+"%",smallStyle);
+                GUI.color=Color.white;
+            }
             if(lastSpeed>0)
             {
                 Panel(new Rect(right,391,side-24,59),card);
