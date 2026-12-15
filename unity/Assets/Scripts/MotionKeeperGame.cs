@@ -37,7 +37,7 @@ namespace MotionKeeper3D
             ball = PitchBuilder.CreateBall();
             matchCamera = new GameObject("Camara 3D").AddComponent<Camera>();
             matchCamera.tag = "MainCamera";
-            matchCamera.fieldOfView = 57f;
+            matchCamera.fieldOfView = 68f;
             matchCamera.nearClipPlane = .05f;
             matchCamera.farClipPlane = 100f;
             matchCamera.backgroundColor = new Color(.055f,.105f,.17f);
@@ -279,9 +279,9 @@ namespace MotionKeeper3D
         {
             if (matchCamera==null||player==null) return;
             Vector3 p=player.Position;
-            Vector3 target=new Vector3(p.x*.45f,3.15f,Mathf.Clamp(p.z-4.1f,-16.1f,-3.2f));
+            Vector3 target=new Vector3(p.x*.45f,4.4f,Mathf.Clamp(p.z-8f,-20f,-4f));
             matchCamera.transform.position=snap?target:Vector3.Lerp(matchCamera.transform.position,target,1-Mathf.Exp(-Time.deltaTime*6));
-            matchCamera.transform.LookAt(new Vector3(p.x*.2f,1.1f,Mathf.Min(9,p.z+2.5f)));
+            matchCamera.transform.LookAt(new Vector3(p.x*.15f,1.2f,Mathf.Min(9,p.z+4f)));
         }
 
         static void Panel(Rect rect, Color color)
