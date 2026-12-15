@@ -279,54 +279,88 @@ namespace MotionKeeper3D
         {
             if (matchCamera==null||player==null) return;
             Vector3 p=player.Position;
-            Vector3 target=new Vector3(p.x*.60f,4.4f,Mathf.Clamp(p.z-6.2f,-19f,-3.2f));
+            Vector3 target=new Vector3(p.x*.60f,3.8f,Mathf.Clamp(p.z-2.0f,-13.7f,-3.2f));
             matchCamera.transform.position=snap?target:Vector3.Lerp(matchCamera.transform.position,target,1-Mathf.Exp(-Time.deltaTime*6));
             matchCamera.transform.LookAt(new Vector3(p.x*.25f,.95f,Mathf.Min(9,p.z+8.5f)));
+        }
+
+        static void Panel(Rect rect, Color color)
+        {
+            GUI.color=color;
+            GUI.DrawTexture(rect,Texture2D.whiteTexture);
+            GUI.color=Color.white;
         }
 
         void OnGUI()
         {
             if(player==null)return;
+            float scale=Mathf.Min(Screen.width/1000f,Screen.height/600f);
+            if(scale<=0)return;
+            float w=Screen.width/scale,h=Screen.height/scale,side=164f;
+            matchCamera.rect=new Rect(side*scale/Screen.width,0,1-2*side*scale/Screen.width,1);
+            GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+            Color ink=new Color(.035f,.075f,.075f),card=new Color(.075f,.15f,.15f),lime=new Color(.86f,1f,.39f),muted=new Color(.57f,.70f,.66f);
             if(titleStyle==null)
             {
-                titleStyle=new GUIStyle(GUI.skin.label){fontSize=22,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter};
-                labelStyle=new GUIStyle(GUI.skin.label){fontSize=14,fontStyle=FontStyle.Bold,wordWrap=true};
-                smallStyle=new GUIStyle(GUI.skin.label){fontSize=11,wordWrap=true};
+                titleStyle=new GUIStyle(GUI.skin.label){fontSize=28,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white}};
+                labelStyle=new GUIStyle(GUI.skin.label){fontSize=15,fontStyle=FontStyle.Bold,wordWrap=true,normal={textColor=Color.white}};
+                smallStyle=new GUIStyle(GUI.skin.label){fontSize=11,fontStyle=FontStyle.Bold,wordWrap=true,normal={textColor=muted}};
                 selectedStyle=new GUIStyle(labelStyle){alignment=TextAnchor.MiddleCenter};
             }
-            // The two side panels use the camera's reserved black margins.
-            float w=Screen.width,h=Screen.height,side=Mathf.Clamp(w*.14f,92,190);
-            matchCamera.rect=new Rect(side/w,0,Mathf.Max(.1f,1-2*side/w),1);
-            GUI.Box(new Rect(0,0,side,h),"");
-            GUI.Box(new Rect(w-side,0,side,h),"");
-            GUI.Label(new Rect(10,12,side-20,48),"MOTION KEEPER 3D\n"+Version,labelStyle);
-            GUI.Label(new Rect(10,78,side-20,30),mode==Mode.Practice?"PRÁCTICA":"GK VS GK",labelStyle);
-            GUI.Label(new Rect(10,112,side-20,50),mode==Mode.Practice?attempts+" intentos":us+" : "+them,titleStyle);
-            GUI.Label(new Rect(10,172,side-20,26),"PUNTERÍA",smallStyle);
-            float cell=(side-24)/3;
+            Panel(new Rect(0,0,side,h),ink);
+            Panel(new Rect(w-side,0,side,h),ink);
+            Panel(new Rect(side,0,w-2*side,5),lime);
+            Panel(new Rect(0,0,side,5),lime);
+            Panel(new Rect(w-side,0,side,5),lime);
+            GUI.color=lime;GUI.Label(new Rect(16,22,side-32,20),"MK  /  3D",labelStyle);GUI.color=Color.white;
+            GUI.Label(new Rect(16,46,side-32,24),"MOTION KEEPER",smallStyle);
+            Panel(new Rect(12,86,side-24,82),card);
+            GUI.Label(new Rect(22,94,side-44,22),mode==Mode.Practice?"PRÁCTICA":"GK VS GK",smallStyle);
+            GUI.Label(new Rect(18,116,side-36,42),mode==Mode.Practice?attempts.ToString():us+" : "+them,titleStyle);
+            GUI.Label(new Rect(22,153,side-44,16),mode==Mode.Practice?"INTENTOS":"MARCADOR",smallStyle);
+            GUI.Label(new Rect(16,184,side-32,22),"PUNTERÍA",smallStyle);
+            float cell=40f;
             for(int i=0;i<9;i++)
             {
-                Rect r=new Rect(12+i%3*cell,204+i/3*cell,cell-2,cell-2);
-                GUI.color=owner==Possession.Player && i==aimRow*3+aimCol?new Color(.84f,1,.40f):Color.white;
-                GUI.Box(r,"");GUI.Label(r,"QWEASDZXC"[i].ToString(),selectedStyle);
+                bool active=owner==Possession.Player && i==aimRow*3+aimCol;
+                Rect r=new Rect(16+i%3*44,212+i/3*44,40,40);
+                Panel(r,active?lime:card);
+                GUI.color=active?ink:Color.white;
+                GUI.Label(r,"QWEASDZXC"[i].ToString(),selectedStyle);
+                GUI.color=Color.white;
             }
-            GUI.color=Color.white;
-            GUI.Label(new Rect(10,Mathf.Min(h-100,216+3*cell),side-20,90),"F1 Práctica\nF2 GK vs GK\nR Reiniciar",smallStyle);
-            float right=w-side+10;
-            GUI.Label(new Rect(right,18,side-20,28),"TIPO DE GOLPEO",smallStyle);
+            Panel(new Rect(12,h-95,side-24,81),card);
+            GUI.Label(new Rect(22,h-88,side-44,72),"F1  Práctica\nF2  GK vs GK\nR    Reiniciar",smallStyle);
+
+            float right=w-side+12;
+            GUI.Label(new Rect(right+4,24,side-32,22),"GOLPEO",smallStyle);
             for(int i=0;i<4;i++)
             {
-                GUI.color=i==technique?new Color(.84f,1,.4f):Color.white;
-                GUI.Label(new Rect(right,50+i*46,side-20,45),(i+1)+"  "+names[i],labelStyle);
+                Rect r=new Rect(right,58+i*51,side-24,45);
+                Panel(r,i==technique?new Color(.17f,.26f,.17f):card);
+                if(i==technique)Panel(new Rect(r.x,r.y,4,r.height),lime);
+                GUI.color=i==technique?lime:Color.white;
+                GUI.Label(new Rect(r.x+11,r.y+5,25,34),(i+1).ToString(),labelStyle);
+                GUI.Label(new Rect(r.x+34,r.y+5,r.width-40,37),names[i],smallStyle);
+                GUI.color=Color.white;
             }
-            GUI.color=Color.white;
-            GUI.Label(new Rect(right,238,side-20,28),"POTENCIA "+Mathf.RoundToInt((charging?charge:kicking?kickPower:0)*100)+"%",smallStyle);
-            GUI.Box(new Rect(right,270,side-20,10),"");
-            GUI.color=new Color(.84f,1,.4f);GUI.DrawTexture(new Rect(right,270,(side-20)*(charging?charge:kicking?kickPower:0),10),Texture2D.whiteTexture);GUI.color=Color.white;
-            GUI.Label(new Rect(right,290,side-20,65),"Mantén ESPACIO\ny suelta",smallStyle);
-            if(lastSpeed>0)GUI.Label(new Rect(right,352,side-20,44),Mathf.RoundToInt(lastSpeed)+" km/h",labelStyle);
-            GUI.Label(new Rect(right,h-80,side-20,70),"Flechas: mover\nQWE/ASD/ZXC: apuntar\nSin balón: estirada",smallStyle);
-            if(owner==Possession.Goal||finished)GUI.Label(new Rect(side,h*.14f,w-2*side,50),notice,titleStyle);
+            float power=charging?charge:kicking?kickPower:0;
+            GUI.Label(new Rect(right+4,282,side-32,25),"POTENCIA  "+Mathf.RoundToInt(power*100)+"%",smallStyle);
+            Panel(new Rect(right+4,314,side-32,9),card);
+            Panel(new Rect(right+4,314,(side-32)*power,9),lime);
+            GUI.Label(new Rect(right+4,335,side-32,43),"Mantén ESPACIO\ny suelta",smallStyle);
+            if(lastSpeed>0)
+            {
+                Panel(new Rect(right,391,side-24,59),card);
+                GUI.color=lime;GUI.Label(new Rect(right+5,398,side-34,35),Mathf.RoundToInt(lastSpeed)+" km/h",titleStyle);GUI.color=Color.white;
+            }
+            Panel(new Rect(right,h-95,side-24,81),card);
+            GUI.Label(new Rect(right+9,h-88,side-42,72),"FLECHAS  Mover\nQWE/ASD/ZXC  Apuntar\nSIN BALÓN  Estirada",smallStyle);
+            if(owner==Possession.Goal||finished)
+            {
+                Panel(new Rect(side+80,46,w-2*side-160,54),ink);
+                GUI.color=lime;GUI.Label(new Rect(side+80,51,w-2*side-160,44),notice,titleStyle);GUI.color=Color.white;
+            }
         }
     }
 }
