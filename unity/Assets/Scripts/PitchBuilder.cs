@@ -79,8 +79,8 @@ namespace MotionKeeper3D
         static GameObject GoalBox(int side,string name,Vector3 position,Vector3 scale,Material material,bool solid=true)
         {
             GameObject g=Box(name,position,scale,material,solid);
-            // The camera sits behind the near goal. Keep its collisions, but clear its net from the view.
-            if(side<0)g.GetComponent<Renderer>().enabled=false;
+            // Keep the near goal frame visible while clearing its net from the camera's view.
+            if(side<0 && (name.StartsWith("Net") || name=="Goal floor"))g.GetComponent<Renderer>().enabled=false;
             return g;
         }
         static void Goal(int side,Material white,Material net,Material board)
