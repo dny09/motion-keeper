@@ -40,7 +40,7 @@ namespace MotionKeeper3D
             matchCamera.fieldOfView = 57f;
             matchCamera.nearClipPlane = .05f;
             matchCamera.farClipPlane = 100f;
-            matchCamera.backgroundColor = new Color(.035f,.055f,.065f);
+            matchCamera.backgroundColor = new Color(.055f,.105f,.17f);
             matchCamera.clearFlags = CameraClearFlags.SolidColor;
             ResetMatch(Mode.Practice);
             UpdateCamera(true);
@@ -279,9 +279,9 @@ namespace MotionKeeper3D
         {
             if (matchCamera==null||player==null) return;
             Vector3 p=player.Position;
-            Vector3 target=new Vector3(p.x*.60f,3.8f,Mathf.Clamp(p.z-2.0f,-13.7f,-3.2f));
+            Vector3 target=new Vector3(p.x*.45f,3.15f,Mathf.Clamp(p.z-4.1f,-16.1f,-3.2f));
             matchCamera.transform.position=snap?target:Vector3.Lerp(matchCamera.transform.position,target,1-Mathf.Exp(-Time.deltaTime*6));
-            matchCamera.transform.LookAt(new Vector3(p.x*.25f,.95f,Mathf.Min(9,p.z+8.5f)));
+            matchCamera.transform.LookAt(new Vector3(p.x*.2f,1.1f,Mathf.Min(9,p.z+2.5f)));
         }
 
         static void Panel(Rect rect, Color color)
@@ -299,7 +299,7 @@ namespace MotionKeeper3D
             float w=Screen.width/scale,h=Screen.height/scale,side=164f;
             matchCamera.rect=new Rect(side*scale/Screen.width,0,1-2*side*scale/Screen.width,1);
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
-            Color ink=new Color(.035f,.075f,.075f),card=new Color(.075f,.15f,.15f),lime=new Color(.86f,1f,.39f),muted=new Color(.57f,.70f,.66f);
+            Color ink=new Color(.035f,.075f,.075f),card=new Color(.075f,.15f,.15f),lime=new Color(.86f,1f,.39f),muted=new Color(.76f,.85f,.81f);
             if(titleStyle==null)
             {
                 titleStyle=new GUIStyle(GUI.skin.label){fontSize=28,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white}};
