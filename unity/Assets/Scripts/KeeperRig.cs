@@ -2,14 +2,16 @@ using UnityEngine;
 
 namespace MotionKeeper3D
 {
-    // Provisional 3D articulated avatar. Limb segments are generated in local
-    // space, with two-bone IK for the legs and contact points on the gloves.
-    // The locomotion interface is intended to survive replacement with an
-    // imported humanoid Animator and sport motion clips.
+    // The procedural joints still drive movement and ball contact. A CC0
+    // skinned character follows those joints when its FBX is available.
     public sealed class KeeperRig : MonoBehaviour
     {
         private Transform hips, chest, head, visual, lUpper, lLower, rUpper, rLower;
         private Transform lArm,lFore,rArm,rFore,lBoot,rBoot,lHand,rHand;
+        private Transform skinRoot,skinHead,skinLeftFoot,skinRightFoot;
+        private Transform skinLeftToe,skinRightToe,skinLeftArm,skinLeftForeArm,skinLeftHand;
+        private Transform skinRightArm,skinRightForeArm,skinRightHand;
+        private Transform skinLeftUpLeg,skinLeftLeg,skinRightUpLeg,skinRightLeg;
         private Vector3 velocity, leftFoot, rightFoot, leftStart, rightStart, stepTarget;
         private float held, cadence, stepAge, stepDuration, yaw, kickBlend;
         private bool stepping, stepLeft, diving;
@@ -33,7 +35,80 @@ namespace MotionKeeper3D
             k.lFore=k.Shape("Antebrazo L",PrimitiveType.Capsule,jersey,Vector3.one);k.rFore=k.Shape("Antebrazo R",PrimitiveType.Capsule,jersey,Vector3.one);
             k.lBoot=k.Shape("Bota L",PrimitiveType.Cube,boot,new Vector3(.125f,.09f,.27f));k.rBoot=k.Shape("Bota R",PrimitiveType.Cube,boot,new Vector3(.125f,.09f,.27f));
             k.lHand=k.Shape("Guante L",PrimitiveType.Sphere,glove,new Vector3(.15f,.17f,.16f));k.rHand=k.Shape("Guante R",PrimitiveType.Sphere,glove,new Vector3(.15f,.17f,.16f));
+            k.InstallSkin();
             return k;
+        }
+        void InstallSkin()
+        {
+            GameObject source=Resources.Load<GameObject>("QuaterniusZombie/Zombie");
+            if(source==null)return;
+            GameObject avatar=Instantiate(source,visual,false);
+            avatar.name="Portero zombi (Quaternius)";
+            skinRoot=avatar.transform;
+            foreach(Animator animator in avatar.GetComponentsInChildren<Animator>(true))animator.enabled=false;
+            foreach(Animation animation in avatar.GetComponentsInChildren<Animation>(true))animation.enabled=false;
+            Transform[] bones=avatar.GetComponentsInChildren<Transform>(true);
+            skinHead=FindBone(bones,"Head");
+            skinLeftFoot=FindBone(bones,"LeftFoot");skinRightFoot=FindBone(bones,"RightFoot");
+            skinLeftToe=FindBone(bones,"LeftToeBase");skinRightToe=FindBone(bones,"RightToeBase");
+            skinLeftArm=FindBone(bones,"LeftArm");skinLeftForeArm=FindBone(bones,"LeftForeArm");skinLeftHand=FindBone(bones,"LeftHand");
+            skinRightArm=FindBone(bones,"RightArm");skinRightForeArm=FindBone(bones,"RightForeArm");skinRightHand=FindBone(bones,"RightHand");
+            skinLeftUpLeg=FindBone(bones,"LeftUpLeg");skinLeftLeg=FindBone(bones,"LeftLeg");
+            skinRightUpLeg=FindBone(bones,"RightUpLeg");skinRightLeg=FindBone(bones,"RightLeg");
+            if(skinHead==null||skinLeftFoot==null||skinRightFoot==null||skinLeftToe==null||skinRightToe==null||
+               skinLeftArm==null||skinLeftForeArm==null||skinLeftHand==null||skinRightArm==null||skinRightForeArm==null||skinRightHand==null||
+               skinLeftUpLeg==null||skinLeftLeg==null||skinRightUpLeg==null||skinRightLeg==null)
+            {
+                Debug.LogWarning("El FBX del portero no contiene todos los huesos esperados; se usa el personaje provisional.");
+                Destroy(avatar);skinRoot=null;return;
+            }
+            SkinnedMeshRenderer[] meshes=avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            if(meshes.Length==0){Destroy(avatar);skinRoot=null;return;}
+            Vector3 feet=(skinLeftFoot.position+skinRightFoot.position)*.5f;
+            Vector3 up=skinHead.position-feet;
+            if(up.sqrMagnitude>.001f)skinRoot.rotation=Quaternion.FromToRotation(up,visual.up)*skinRoot.rotation;
+            Vector3 forward=(skinLeftToe.position-skinLeftFoot.position)+(skinRightToe.position-skinRightFoot.position);
+            forward=Vector3.ProjectOnPlane(forward,visual.up);
+            if(forward.sqrMagnitude>.001f)skinRoot.rotation=Quaternion.FromToRotation(forward,visual.forward)*skinRoot.rotation;
+            float span=Vector3.Distance(skinHead.position,(skinLeftFoot.position+skinRightFoot.position)*.5f);
+            if(span>.01f)skinRoot.localScale*=Mathf.Clamp(1.58f/span,.01f,100f);
+            Texture2D palette=Resources.Load<Texture2D>("QuaterniusZombie/ZombieTexture");
+            if(palette!=null)
+            {
+                palette.filterMode=FilterMode.Point;
+                Material skinMaterial=new Material(Shader.Find("Standard"));
+                skinMaterial.mainTexture=palette;
+                foreach(SkinnedMeshRenderer mesh in meshes){mesh.sharedMaterial=skinMaterial;mesh.updateWhenOffscreen=true;}
+            }
+            foreach(Transform part in new[]{hips,chest,head,lUpper,lLower,rUpper,rLower,lArm,lFore,rArm,rFore})
+                part.GetComponent<Renderer>().enabled=false;
+        }
+        static Transform FindBone(Transform[] bones,string name)
+        {
+            foreach(Transform bone in bones)if(bone.name==name)return bone;
+            return null;
+        }
+        static void AimBone(Transform bone,Transform child,Vector3 target)
+        {
+            Vector3 current=child.position-bone.position,desired=target-bone.position;
+            if(current.sqrMagnitude>.00001f&&desired.sqrMagnitude>.00001f)
+                bone.rotation=Quaternion.FromToRotation(current,desired)*bone.rotation;
+        }
+        void LateUpdate()
+        {
+            if(skinRoot==null)return;
+            // The invisible rig remains the authority for feet, hands and ball contact.
+            skinRoot.position+=head.position-skinHead.position;
+            AimBone(skinLeftUpLeg,skinLeftLeg,lUpper.TransformPoint(Vector3.up));
+            AimBone(skinLeftLeg,skinLeftFoot,lLower.TransformPoint(Vector3.up));
+            AimBone(skinRightUpLeg,skinRightLeg,rUpper.TransformPoint(Vector3.up));
+            AimBone(skinRightLeg,skinRightFoot,rLower.TransformPoint(Vector3.up));
+            AimBone(skinLeftFoot,skinLeftToe,lBoot.position+lBoot.forward*.18f);
+            AimBone(skinRightFoot,skinRightToe,rBoot.position+rBoot.forward*.18f);
+            AimBone(skinLeftArm,skinLeftForeArm,lArm.TransformPoint(Vector3.up));
+            AimBone(skinLeftForeArm,skinLeftHand,lHand.position);
+            AimBone(skinRightArm,skinRightForeArm,rArm.TransformPoint(Vector3.up));
+            AimBone(skinRightForeArm,skinRightHand,rHand.position);
         }
         Transform Shape(string name,PrimitiveType type,Material mat,Vector3 scale)
         {

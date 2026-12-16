@@ -28,7 +28,7 @@ Primer prototipo nativo de Unity. Vive en `unity/` del mismo repositorio; el `in
 ## Arquitectura
 
 - `MotionKeeperGame.cs`: sesión, entradas, posesión, recogida, lanzamiento balístico, marcador, rival inicial, cámara y HUD lateral.
-- `KeeperRig.cs`: personaje provisional 3D, locomoción acelerada, orientación real, pasos con posiciones de contacto, IK de dos huesos, brazos, lances y poses de golpeo.
+- `KeeperRig.cs`: portero con modelo zombi CC0 de Quaternius, locomoción acelerada, orientación real, pasos con posiciones de contacto, IK de dos huesos, brazos, lances y poses de golpeo. Si falta el FBX, se muestra el personaje provisional de primitivas.
 - `PitchBuilder.cs`: cancha métrica, portería, colisiones, iluminación y Rigidbody del balón.
 - `MotionKeeperSetup.cs`: prepara escena y compilación WebGL.
 
@@ -38,6 +38,6 @@ En Unity, selecciona Motion Keeper > Compilar para navegador (WebGL). El resulta
 
 ## Estado y límites
 
-Prototipo inicial, sin modelos ni clips comerciales: utiliza un rig construido con primitivas y animación procedural. Se eligió Built-in Render Pipeline sin paquetes externos para minimizar dependencias de importación; la migración a URP y a un humanoide con Animator, clips y Blend Trees será el siguiente paso. Las cuatro técnicas tienen trayectoria y poses iniciales, no una simulación completa del golpeo o del bote. El CPU, la red y las recogidas son básicos. Teclado y controles táctiles básicos implementados; mando, replay, opciones de clima y todas las mecánicas avanzadas del HTML quedan pendientes.
+Prototipo inicial con modelo zombi de Quaternius bajo CC0; la procedencia y licencia están en `Assets/Resources/QuaterniusZombie/`. El esqueleto visual sigue la animación procedural del portero y los guantes y botas se dibujan por separado. Se eligió Built-in Render Pipeline sin paquetes externos para minimizar dependencias de importación; Animator, clips y Blend Trees quedan como mejoras posteriores. Las cuatro técnicas tienen trayectoria y poses iniciales, no una simulación completa del golpeo o del bote. El CPU, la red y las recogidas son básicos. Teclado y controles táctiles básicos implementados; mando, replay, opciones de clima y todas las mecánicas avanzadas del HTML quedan pendientes.
 
 Validación: código y estructura revisados estáticamente. **Aún no compilado ni ejecutado en Unity**. No se ha generado WebGL ni publicado un build. El proyecto HTML permanece intacto.
