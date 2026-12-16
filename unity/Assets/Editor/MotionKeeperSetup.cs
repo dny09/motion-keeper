@@ -69,8 +69,12 @@ namespace MotionKeeper3D
             var report=BuildPipeline.BuildPlayer(new[]{ScenePath},output,BuildTarget.WebGL,BuildOptions.None);
             if(report.summary.result!=BuildResult.Succeeded)
                 throw new System.Exception("Falló la compilación WebGL: "+report.summary.result);
-            if(!File.Exists(Path.Combine(output,"index.html")))
+            string index=Path.Combine(output,"index.html");
+            if(!File.Exists(index))
                 throw new System.Exception("El build no generó index.html.");
+            // Keep a held touch on the game canvas from scrolling or zooming the mobile page.
+            string html=File.ReadAllText(index);
+            File.WriteAllText(index,html.Replace("</head>","<style>#unity-canvas{touch-action:none}body{overscroll-behavior:none}</style></head>"));
             Debug.Log("Motion Keeper 3D WebGL: "+output);
         }
     }

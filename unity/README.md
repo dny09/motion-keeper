@@ -17,6 +17,14 @@ Primer prototipo nativo de Unity. Vive en `unity/` del mismo repositorio; el `in
 - Mantén Espacio para cargar; suelta para despejar. Sin balón, Espacio realiza un lance.
 - F1: práctica de despejes; F2: GK vs GK contra CPU, primero a tres goles; R: reiniciar.
 
+### Controles táctiles (navegador móvil)
+
+- Gira el teléfono a horizontal para tener más espacio de juego.
+- Usa el control de la esquina inferior izquierda para mover al portero.
+- Toca la cuadrícula **APUNTA** y el tipo de golpeo. Mantén **MANTÉN Y SUELTA** para cargar el despeje; levanta el dedo para golpear.
+- Sin balón, el botón **ESTÍRATE** ejecuta una estirada en la dirección del movimiento.
+- Los botones superiores cambian entre práctica y GK vs GK.
+
 ## Arquitectura
 
 - `MotionKeeperGame.cs`: sesión, entradas, posesión, recogida, lanzamiento balístico, marcador, rival inicial, cámara y HUD lateral.
@@ -30,6 +38,6 @@ En Unity, selecciona Motion Keeper > Compilar para navegador (WebGL). El resulta
 
 ## Estado y límites
 
-Prototipo inicial, sin modelos ni clips comerciales: utiliza un rig construido con primitivas y animación procedural. Se eligió Built-in Render Pipeline sin paquetes externos para minimizar dependencias de importación; la migración a URP y a un humanoide con Animator, clips y Blend Trees será el siguiente paso. Las cuatro técnicas tienen trayectoria y poses iniciales, no una simulación completa del golpeo o del bote. El CPU, la red y las recogidas son básicos. Teclado implementado; mando, táctil, replay, opciones de clima y todas las mecánicas avanzadas del HTML quedan pendientes.
+Prototipo inicial, sin modelos ni clips comerciales: utiliza un rig construido con primitivas y animación procedural. Se eligió Built-in Render Pipeline sin paquetes externos para minimizar dependencias de importación; la migración a URP y a un humanoide con Animator, clips y Blend Trees será el siguiente paso. Las cuatro técnicas tienen trayectoria y poses iniciales, no una simulación completa del golpeo o del bote. El CPU, la red y las recogidas son básicos. Teclado y controles táctiles básicos implementados; mando, replay, opciones de clima y todas las mecánicas avanzadas del HTML quedan pendientes.
 
 Validación: código y estructura revisados estáticamente. **Aún no compilado ni ejecutado en Unity**. No se ha generado WebGL ni publicado un build. El proyecto HTML permanece intacto.
