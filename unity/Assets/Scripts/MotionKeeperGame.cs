@@ -21,6 +21,9 @@ namespace MotionKeeper3D
         private int kickTechnique, kickCol, kickRow, diveDir;
         private float diveHeight;
         private Vector3 moveInput, previousBall, diveVector;
+        private Vector3 touchMoveInput;
+        private bool touchMode, touchShootPressed, touchShootReleased;
+        private int touchShootFinger = -1;
         private string notice = "";
         private GUIStyle titleStyle, labelStyle, smallStyle, selectedStyle;
         private readonly string[] names = { "LATERAL CONTROLADO", "BOTE PRONTO", "FRONTAL BOMBEADO", "LATERAL TENDIDO" };
@@ -29,6 +32,7 @@ namespace MotionKeeper3D
 
         void Start()
         {
+            touchMode = Application.isMobilePlatform || Input.touchSupported;
             Application.targetFrameRate = 60;
             Time.fixedDeltaTime = .01f;
             PitchBuilder.Create();
@@ -82,8 +86,47 @@ namespace MotionKeeper3D
             }
         }
 
+        void ReadTouchControls()
+        {
+            float scale=Mathf.Min(Screen.width/1000f,Screen.height/600f);
+            if(scale<=0)return;
+            float w=Screen.width/scale,h=Screen.height/scale;
+            touchMoveInput=Vector3.zero;
+            touchShootPressed=touchShootReleased=false;
+            bool shotFingerActive=false;
+            Rect pad=new Rect(176,h-180,170,170);
+            Rect shot=new Rect(w-324,h-158,150,146);
+            for(int i=0;i<Input.touchCount;i++)
+            {
+                Touch finger=Input.GetTouch(i);
+                Vector2 pos=new Vector2(finger.position.x/scale,(Screen.height-finger.position.y)/scale);
+                bool active=finger.phase!=TouchPhase.Ended && finger.phase!=TouchPhase.Canceled;
+                if(active && pad.Contains(pos))
+                {
+                    Vector2 offset=(pos-pad.center)/67f;
+                    touchMoveInput=Vector3.ClampMagnitude(new Vector3(offset.x,0,-offset.y),1);
+                }
+                if(finger.phase==TouchPhase.Began)
+                {
+                    if(shot.Contains(pos)){touchShootFinger=finger.fingerId;touchShootPressed=true;}
+                    for(int aim=0;aim<9;aim++)
+                        if(new Rect(176+aim%3*57,68+aim/3*57,53,53).Contains(pos))
+                        {aimCol=aim%3;aimRow=aim/3;}
+                    for(int style=0;style<4;style++)
+                        if(new Rect(w-324,68+style*55,150,49).Contains(pos))technique=style;
+                    if(new Rect(w*.5f-125,10,120,44).Contains(pos))ResetMatch(Mode.Practice);
+                    if(new Rect(w*.5f+5,10,120,44).Contains(pos))ResetMatch(Mode.Duel);
+                }
+                if(finger.fingerId==touchShootFinger && active)shotFingerActive=true;
+            }
+            if(touchShootFinger>=0 && !shotFingerActive)
+            {touchShootReleased=true;touchShootFinger=-1;}
+        }
+
         void Update()
         {
+            if(Input.touchCount>0)touchMode=true;
+            if (touchMode) ReadTouchControls();
             if (Input.GetKeyDown(KeyCode.F1)) ResetMatch(Mode.Practice);
             if (Input.GetKeyDown(KeyCode.F2)) ResetMatch(Mode.Duel);
             if (Input.GetKeyDown(KeyCode.R)) ResetMatch(mode);
@@ -91,20 +134,20 @@ namespace MotionKeeper3D
             moveInput = new Vector3(
                 (Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0),
                 0, (Input.GetKey(KeyCode.UpArrow)?1:0)-(Input.GetKey(KeyCode.DownArrow)?1:0));
-            moveInput = Vector3.ClampMagnitude(moveInput,1);
+            moveInput = Vector3.ClampMagnitude(moveInput+touchMoveInput,1);
             for (int i=0;i<4;i++) if (Input.GetKeyDown(techKeys[i])) technique=i;
             if (owner == Possession.Player && !kicking && recoveryTimer<=0)
             {
                 for (int i=0;i<9;i++) if (Input.GetKeyDown(aimKeys[i])) { aimCol=i%3; aimRow=i/3; }
-                if (Input.GetKeyDown(KeyCode.Space)) { charging=true; charge=0; }
+                if (Input.GetKeyDown(KeyCode.Space) || touchShootPressed) { charging=true; charge=0; }
                 if (charging) charge=Mathf.Clamp01(charge+Time.deltaTime/.85f);
-                if (charging && Input.GetKeyUp(KeyCode.Space)) QueueKick(Mathf.Max(.18f,charge));
+                if (charging && (Input.GetKeyUp(KeyCode.Space) || touchShootReleased)) QueueKick(Mathf.Max(.18f,charge));
             }
             else if (owner == Possession.Free && mode == Mode.Duel && diveAge <= 0 && !kicking)
             {
                 for (int i=0;i<9;i++)
                     if (i!=4 && Input.GetKeyDown(aimKeys[i])) StartDive(i%3-1,1-i/3);
-                if (Input.GetKeyDown(KeyCode.Space)) StartDive(moveInput.x < -.1f?-1:moveInput.x>.1f?1:0,0);
+                if (Input.GetKeyDown(KeyCode.Space) || touchShootPressed) StartDive(moveInput.x < -.1f?-1:moveInput.x>.1f?1:0,1-aimRow);
             }
             UpdateCamera(false);
         }
@@ -305,6 +348,14 @@ namespace MotionKeeper3D
             GUI.color=Color.white;
         }
 
+        void TouchTile(Rect rect,string text,bool active,Color lime,Color ink)
+        {
+            Panel(rect,active?lime:new Color(.06f,.15f,.17f,.9f));
+            GUI.color=active?ink:Color.white;
+            GUI.Label(rect,text,selectedStyle);
+            GUI.color=Color.white;
+        }
+
         void OnGUI()
         {
             if(player==null)return;
@@ -377,6 +428,23 @@ namespace MotionKeeper3D
             }
             Panel(new Rect(right,h-95,side-24,81),card);
             GUI.Label(new Rect(right+9,h-88,side-42,72),"FLECHAS  Mover\nQWE/ASD/ZXC  Apuntar\nSIN BALÓN  Estirada",smallStyle);
+            if(touchMode)
+            {
+                TouchTile(new Rect(w*.5f-125,10,120,44),"PRÁCTICA",mode==Mode.Practice,lime,ink);
+                TouchTile(new Rect(w*.5f+5,10,120,44),"GK VS GK",mode==Mode.Duel,lime,ink);
+                GUI.Label(new Rect(176,47,171,18),"APUNTA",smallStyle);
+                for(int i=0;i<9;i++)
+                    TouchTile(new Rect(176+i%3*57,68+i/3*57,53,53),"QWEASDZXC"[i].ToString(),owner==Possession.Player && i==aimRow*3+aimCol,lime,ink);
+                GUI.Label(new Rect(w-324,47,150,18),"ELIGE GOLPEO",smallStyle);
+                for(int i=0;i<4;i++)
+                    TouchTile(new Rect(w-324,68+i*55,150,49),(i+1)+"  "+names[i],i==technique,lime,ink);
+                Panel(new Rect(176,h-180,170,170),new Color(.035f,.09f,.10f,.85f));
+                TouchTile(new Rect(233,h-174,56,52),"▲",touchMoveInput.z>.25f,lime,ink);
+                TouchTile(new Rect(180,h-118,51,52),"◀",touchMoveInput.x<-.25f,lime,ink);
+                TouchTile(new Rect(291,h-118,51,52),"▶",touchMoveInput.x>.25f,lime,ink);
+                TouchTile(new Rect(233,h-62,56,48),"▼",touchMoveInput.z<-.25f,lime,ink);
+                TouchTile(new Rect(w-324,h-158,150,146),owner==Possession.Player?"MANTÉN\nY SUELTA": "ESTÍRATE",charging,lime,ink);
+            }
             if(owner==Possession.Goal||finished)
             {
                 Panel(new Rect(side+80,46,w-2*side-160,54),ink);
