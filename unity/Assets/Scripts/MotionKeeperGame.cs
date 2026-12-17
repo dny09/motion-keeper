@@ -14,7 +14,7 @@ namespace MotionKeeper3D
         private KeeperRig player, rival;
         private Rigidbody ball;
         private Camera matchCamera;
-        private int technique, aimCol = 1, aimRow = 1, us, them, attempts;
+        private int technique, aimCol = 1, aimRow = 1, us, them, attempts, zoomPercent = 100;
         private float charge, holdAge, releaseTimer, resetTimer, diveAge, catchCooldown, recoveryTimer;
         private bool charging, kicking, finished;
         private float kickPower, lastSpeed;
@@ -52,6 +52,7 @@ namespace MotionKeeper3D
 
         void ResetMatch(Mode next)
         {
+            if(mode!=next)zoomPercent=100;
             mode = next; us = them = attempts = 0; lastSpeed = 0; finished = false;
             rival.gameObject.SetActive(mode == Mode.Duel);
             player.ResetAt(new Vector3(0,0,-HalfLength+1.3f), 0);
@@ -117,6 +118,8 @@ namespace MotionKeeper3D
                     if(new Rect(w*.5f-125,10,120,44).Contains(pos))ResetMatch(Mode.Practice);
                     if(new Rect(w*.5f+5,10,120,44).Contains(pos))ResetMatch(Mode.Duel);
                     if(CameraButtonRect().Contains(pos))ToggleCamera();
+                    if(ZoomOutRect().Contains(pos))AdjustZoom(-10);
+                    if(ZoomInRect().Contains(pos))AdjustZoom(10);
                 }
                 if(finger.fingerId==touchShootFinger && active)shotFingerActive=true;
             }
@@ -132,6 +135,8 @@ namespace MotionKeeper3D
             if (Input.GetKeyDown(KeyCode.F2)) ResetMatch(Mode.Duel);
             if (Input.GetKeyDown(KeyCode.R)) ResetMatch(mode);
             if (Input.GetKeyDown(KeyCode.V)) ToggleCamera();
+            if (Input.GetKeyDown(KeyCode.Minus)||Input.GetKeyDown(KeyCode.KeypadMinus))AdjustZoom(-10);
+            if (Input.GetKeyDown(KeyCode.Plus)||Input.GetKeyDown(KeyCode.Equals)||Input.GetKeyDown(KeyCode.KeypadPlus))AdjustZoom(10);
             if (finished) { UpdateCamera(false); return; }
             moveInput = new Vector3(
                 (Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0),
@@ -352,16 +357,41 @@ namespace MotionKeeper3D
             return new Rect(12,touchMode?190:355,140,46);
         }
 
+        Rect ZoomOutRect()
+        {
+            return new Rect(12,touchMode?262:430,42,40);
+        }
+
+        Rect ZoomInRect()
+        {
+            return new Rect(110,touchMode?262:430,42,40);
+        }
+
+        void AdjustZoom(int change)
+        {
+            zoomPercent=Mathf.Clamp(zoomPercent+change,60,140);
+        }
+
         void UpdateCamera(bool snap)
         {
             if (matchCamera==null||player==null) return;
             Vector3 p=player.Position;
-            Vector3 target=sideCamera
-                ?new Vector3(12.5f,5.2f,Mathf.Clamp(p.z+2.3f,-10f,8f))
-                :new Vector3(p.x*.45f,4.4f,Mathf.Clamp(p.z-8f,-20f,-4f));
-            Vector3 focus=sideCamera
-                ?new Vector3(p.x*.3f,1.3f,Mathf.Clamp(p.z+1.4f,-10f,10f))
-                :new Vector3(p.x*.15f,1.2f,Mathf.Min(9,p.z+4f));
+            Vector3 baseTarget,focus;
+            if(mode==Mode.Duel)
+            {
+                baseTarget=sideCamera?new Vector3(24f,7.8f,0):new Vector3(p.x*.25f,8.2f,-24f);
+                focus=sideCamera?new Vector3(0,1.25f,0):new Vector3(p.x*.1f,1.25f,0);
+            }
+            else
+            {
+                baseTarget=sideCamera
+                    ?new Vector3(12.5f,5.2f,Mathf.Clamp(p.z+2.3f,-10f,8f))
+                    :new Vector3(p.x*.45f,4.4f,Mathf.Clamp(p.z-8f,-20f,-4f));
+                focus=sideCamera
+                    ?new Vector3(p.x*.3f,1.3f,Mathf.Clamp(p.z+1.4f,-10f,10f))
+                    :new Vector3(p.x*.15f,1.2f,Mathf.Min(9,p.z+4f));
+            }
+            Vector3 target=focus+(baseTarget-focus)/(zoomPercent/100f);
             float blend=1-Mathf.Exp(-Time.deltaTime*6);
             matchCamera.transform.position=snap?target:Vector3.Lerp(matchCamera.transform.position,target,blend);
             Quaternion facing=Quaternion.LookRotation(focus-matchCamera.transform.position,Vector3.up);
@@ -432,6 +462,22 @@ namespace MotionKeeper3D
             {
                 Panel(cameraButton,card);
                 if(GUI.Button(cameraButton,sideCamera?"VISTA: LADO":"VISTA: DETRÁS",selectedStyle))ToggleCamera();
+            }
+            float zoomY=touchMode?262:430;
+            GUI.Label(new Rect(12,zoomY-18,140,18),"ZOOM",smallStyle);
+            Rect zoomOut=ZoomOutRect(),zoomIn=ZoomInRect();
+            Panel(new Rect(55,zoomY,54,40),card);
+            GUI.Label(new Rect(55,zoomY,54,40),zoomPercent+"%",selectedStyle);
+            if(touchMode)
+            {
+                TouchTile(zoomOut,"-",false,lime,ink);
+                TouchTile(zoomIn,"+",false,lime,ink);
+            }
+            else
+            {
+                Panel(zoomOut,card);Panel(zoomIn,card);
+                if(GUI.Button(zoomOut,"-",selectedStyle))AdjustZoom(-10);
+                if(GUI.Button(zoomIn,"+",selectedStyle))AdjustZoom(10);
             }
 
             float right=w-side+12;
