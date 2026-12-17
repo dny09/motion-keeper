@@ -9,6 +9,7 @@ namespace MotionKeeper3D
         public const string Version = "0.1.0";
         private enum Mode { Practice, Duel }
         private enum Possession { Player, Rival, Free, Goal }
+        private enum CameraView { Behind, SideField, SideFollow }
         private Mode mode = Mode.Practice;
         private Possession owner;
         private KeeperRig player, rival;
@@ -22,7 +23,8 @@ namespace MotionKeeper3D
         private float diveHeight;
         private Vector3 moveInput, previousBall, diveVector;
         private Vector3 touchMoveInput;
-        private bool touchMode, touchShootPressed, touchShootReleased, sideCamera;
+        private bool touchMode, touchShootPressed, touchShootReleased;
+        private CameraView cameraView;
         private int touchShootFinger = -1;
         private string notice = "";
         private GUIStyle titleStyle, labelStyle, smallStyle, selectedStyle;
@@ -142,7 +144,7 @@ namespace MotionKeeper3D
                 (Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0),
                 0, (Input.GetKey(KeyCode.UpArrow)?1:0)-(Input.GetKey(KeyCode.DownArrow)?1:0));
             moveInput = Vector3.ClampMagnitude(moveInput+touchMoveInput,1);
-            if(sideCamera)
+            if(cameraView!=CameraView.Behind)
             {
                 Vector3 right=Vector3.ProjectOnPlane(matchCamera.transform.right,Vector3.up).normalized;
                 Vector3 up=Vector3.ProjectOnPlane(matchCamera.transform.up,Vector3.up).normalized;
@@ -348,8 +350,16 @@ namespace MotionKeeper3D
 
         void ToggleCamera()
         {
-            sideCamera=!sideCamera;
-            PitchBuilder.SetNearSidelineGhosted(sideCamera);
+            cameraView=(CameraView)(((int)cameraView+1)%3);
+            if(cameraView==CameraView.SideField)zoomPercent=Mathf.Min(zoomPercent,100);
+            PitchBuilder.SetNearSidelineGhosted(cameraView!=CameraView.Behind);
+        }
+
+        string CameraButtonLabel()
+        {
+            if(cameraView==CameraView.SideField)return "LADO: CANCHA";
+            if(cameraView==CameraView.SideFollow)return "LADO: SEGUIR";
+            return "VISTA: DETRÁS";
         }
 
         Rect CameraButtonRect()
@@ -377,19 +387,25 @@ namespace MotionKeeper3D
             if (matchCamera==null||player==null) return;
             Vector3 p=player.Position;
             Vector3 baseTarget,focus;
-            if(mode==Mode.Duel)
+            if(cameraView==CameraView.SideField)
             {
-                baseTarget=sideCamera?new Vector3(24f,7.8f,0):new Vector3(p.x*.25f,8.2f,-24f);
-                focus=sideCamera?new Vector3(0,1.25f,0):new Vector3(p.x*.1f,1.25f,0);
+                baseTarget=new Vector3(24f,7.8f,0);
+                focus=new Vector3(0,1.25f,0);
+            }
+            else if(cameraView==CameraView.SideFollow)
+            {
+                baseTarget=new Vector3(12.5f,5.2f,Mathf.Clamp(p.z+2.3f,-10f,8f));
+                focus=new Vector3(p.x*.3f,1.3f,Mathf.Clamp(p.z+1.4f,-10f,10f));
+            }
+            else if(mode==Mode.Duel)
+            {
+                baseTarget=new Vector3(p.x*.25f,8.2f,-24f);
+                focus=new Vector3(p.x*.1f,1.25f,0);
             }
             else
             {
-                baseTarget=sideCamera
-                    ?new Vector3(12.5f,5.2f,Mathf.Clamp(p.z+2.3f,-10f,8f))
-                    :new Vector3(p.x*.45f,4.4f,Mathf.Clamp(p.z-8f,-20f,-4f));
-                focus=sideCamera
-                    ?new Vector3(p.x*.3f,1.3f,Mathf.Clamp(p.z+1.4f,-10f,10f))
-                    :new Vector3(p.x*.15f,1.2f,Mathf.Min(9,p.z+4f));
+                baseTarget=new Vector3(p.x*.45f,4.4f,Mathf.Clamp(p.z-8f,-20f,-4f));
+                focus=new Vector3(p.x*.15f,1.2f,Mathf.Min(9,p.z+4f));
             }
             Vector3 target=focus+(baseTarget-focus)/(zoomPercent/100f);
             float blend=1-Mathf.Exp(-Time.deltaTime*6);
@@ -457,11 +473,11 @@ namespace MotionKeeper3D
             GUI.Label(new Rect(22,h-88,side-44,72),touchMode?"TOCA  Práctica\no GK vs GK\nARRIBA  Elegir modo":"F1  Práctica\nF2  GK vs GK\nV    Cambiar cámara\nR    Reiniciar",smallStyle);
             Rect cameraButton=CameraButtonRect();
             if(touchMode)
-                TouchTile(cameraButton,sideCamera?"VISTA: LADO":"VISTA: DETRÁS",sideCamera,lime,ink);
+                TouchTile(cameraButton,CameraButtonLabel(),cameraView!=CameraView.Behind,lime,ink);
             else
             {
                 Panel(cameraButton,card);
-                if(GUI.Button(cameraButton,sideCamera?"VISTA: LADO":"VISTA: DETRÁS",selectedStyle))ToggleCamera();
+                if(GUI.Button(cameraButton,CameraButtonLabel(),selectedStyle))ToggleCamera();
             }
             float zoomY=touchMode?262:430;
             GUI.Label(new Rect(12,zoomY-18,140,18),"ZOOM",smallStyle);
