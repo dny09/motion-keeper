@@ -194,8 +194,8 @@ namespace MotionKeeper3D
             bool holding=owner==Possession.Player;
             if (owner==Possession.Goal)
             {
-                player.Move(Vector3.zero,dt,false,-1);
-                if (mode==Mode.Duel) rival.Move(Vector3.zero,dt,false,1);
+                player.Move(Vector3.zero,dt,false,-1,false);
+                if (mode==Mode.Duel) rival.Move(Vector3.zero,dt,false,1,false);
                 if ((resetTimer-=dt)<=0)
                 {
                     if (mode==Mode.Duel && (us>=3||them>=3)) { finished=true; notice=us>=3?"VICTORIA":"DERROTA"; return; }
@@ -211,7 +211,7 @@ namespace MotionKeeper3D
             }
             else
             {
-                player.Move(kicking?moveInput*.42f:recoveryTimer>0?moveInput*.55f:moveInput,dt,holding,-1);
+                player.Move(kicking?moveInput*.42f:recoveryTimer>0?moveInput*.55f:moveInput,dt,holding,-1,BallInFront(player,-1));
                 if (kicking) player.FaceField(false);
             }
             if (mode==Mode.Duel) UpdateRival(dt);
@@ -302,8 +302,13 @@ namespace MotionKeeper3D
                 target=new Vector3(Mathf.Clamp(ball.position.x,-4,4),0,Mathf.Clamp(ball.position.z,.55f,HalfLength-.5f));
             else target=new Vector3(Mathf.Clamp(player.Position.x*.36f,-2.2f,2.2f),0,HalfLength-1.25f);
             Vector3 input=Vector3.ClampMagnitude((target-rival.Position)*1.5f,1);
-            rival.Move(input,dt,owner==Possession.Rival,1);
+            rival.Move(input,dt,owner==Possession.Rival,1,BallInFront(rival,1));
             if(owner==Possession.Rival) rival.FaceField(true);
+        }
+
+        bool BallInFront(KeeperRig keeper,int side)
+        {
+            return Vector3.Dot(ball.position-keeper.Position,Vector3.forward*-side)>.1f;
         }
 
         static bool InGoal(Vector3 now,Vector3 before,float z)
