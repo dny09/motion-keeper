@@ -137,6 +137,13 @@ namespace MotionKeeper3D
                 (Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0),
                 0, (Input.GetKey(KeyCode.UpArrow)?1:0)-(Input.GetKey(KeyCode.DownArrow)?1:0));
             moveInput = Vector3.ClampMagnitude(moveInput+touchMoveInput,1);
+            if(sideCamera)
+            {
+                Vector3 right=Vector3.ProjectOnPlane(matchCamera.transform.right,Vector3.up).normalized;
+                Vector3 up=Vector3.ProjectOnPlane(matchCamera.transform.up,Vector3.up).normalized;
+                if(right.sqrMagnitude>.01f&&up.sqrMagnitude>.01f)
+                    moveInput=Vector3.ClampMagnitude(right*moveInput.x+up*moveInput.z,1);
+            }
             for (int i=0;i<4;i++) if (Input.GetKeyDown(techKeys[i])) technique=i;
             if (owner == Possession.Player && !kicking && recoveryTimer<=0)
             {
@@ -337,6 +344,7 @@ namespace MotionKeeper3D
         void ToggleCamera()
         {
             sideCamera=!sideCamera;
+            PitchBuilder.SetNearSidelineGhosted(sideCamera);
         }
 
         Rect CameraButtonRect()
