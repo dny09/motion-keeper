@@ -22,7 +22,7 @@ namespace MotionKeeper3D
         private float diveHeight;
         private Vector3 moveInput, previousBall, diveVector;
         private Vector3 touchMoveInput;
-        private bool touchMode, touchShootPressed, touchShootReleased;
+        private bool touchMode, touchShootPressed, touchShootReleased, sideCamera;
         private int touchShootFinger = -1;
         private string notice = "";
         private GUIStyle titleStyle, labelStyle, smallStyle, selectedStyle;
@@ -116,6 +116,7 @@ namespace MotionKeeper3D
                         if(new Rect(w-324,68+style*55,150,49).Contains(pos))technique=style;
                     if(new Rect(w*.5f-125,10,120,44).Contains(pos))ResetMatch(Mode.Practice);
                     if(new Rect(w*.5f+5,10,120,44).Contains(pos))ResetMatch(Mode.Duel);
+                    if(CameraButtonRect().Contains(pos))ToggleCamera();
                 }
                 if(finger.fingerId==touchShootFinger && active)shotFingerActive=true;
             }
@@ -130,7 +131,8 @@ namespace MotionKeeper3D
             if (Input.GetKeyDown(KeyCode.F1)) ResetMatch(Mode.Practice);
             if (Input.GetKeyDown(KeyCode.F2)) ResetMatch(Mode.Duel);
             if (Input.GetKeyDown(KeyCode.R)) ResetMatch(mode);
-            if (finished) return;
+            if (Input.GetKeyDown(KeyCode.V)) ToggleCamera();
+            if (finished) { UpdateCamera(false); return; }
             moveInput = new Vector3(
                 (Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0),
                 0, (Input.GetKey(KeyCode.UpArrow)?1:0)-(Input.GetKey(KeyCode.DownArrow)?1:0));
@@ -332,13 +334,30 @@ namespace MotionKeeper3D
             holdAge=0;
         }
 
+        void ToggleCamera()
+        {
+            sideCamera=!sideCamera;
+        }
+
+        Rect CameraButtonRect()
+        {
+            return new Rect(12,touchMode?190:355,140,46);
+        }
+
         void UpdateCamera(bool snap)
         {
             if (matchCamera==null||player==null) return;
             Vector3 p=player.Position;
-            Vector3 target=new Vector3(p.x*.45f,4.4f,Mathf.Clamp(p.z-8f,-20f,-4f));
-            matchCamera.transform.position=snap?target:Vector3.Lerp(matchCamera.transform.position,target,1-Mathf.Exp(-Time.deltaTime*6));
-            matchCamera.transform.LookAt(new Vector3(p.x*.15f,1.2f,Mathf.Min(9,p.z+4f)));
+            Vector3 target=sideCamera
+                ?new Vector3(12.5f,5.2f,Mathf.Clamp(p.z+2.3f,-10f,8f))
+                :new Vector3(p.x*.45f,4.4f,Mathf.Clamp(p.z-8f,-20f,-4f));
+            Vector3 focus=sideCamera
+                ?new Vector3(p.x*.3f,1.3f,Mathf.Clamp(p.z+1.4f,-10f,10f))
+                :new Vector3(p.x*.15f,1.2f,Mathf.Min(9,p.z+4f));
+            float blend=1-Mathf.Exp(-Time.deltaTime*6);
+            matchCamera.transform.position=snap?target:Vector3.Lerp(matchCamera.transform.position,target,blend);
+            Quaternion facing=Quaternion.LookRotation(focus-matchCamera.transform.position,Vector3.up);
+            matchCamera.transform.rotation=snap?facing:Quaternion.Slerp(matchCamera.transform.rotation,facing,blend);
         }
 
         static void Panel(Rect rect, Color color)
@@ -397,7 +416,15 @@ namespace MotionKeeper3D
                 }
             }
             Panel(new Rect(12,h-95,side-24,81),card);
-            GUI.Label(new Rect(22,h-88,side-44,72),touchMode?"TOCA  Práctica\no GK vs GK\nARRIBA  Elegir modo":"F1  Práctica\nF2  GK vs GK\nR    Reiniciar",smallStyle);
+            GUI.Label(new Rect(22,h-88,side-44,72),touchMode?"TOCA  Práctica\no GK vs GK\nARRIBA  Elegir modo":"F1  Práctica\nF2  GK vs GK\nV    Cambiar cámara\nR    Reiniciar",smallStyle);
+            Rect cameraButton=CameraButtonRect();
+            if(touchMode)
+                TouchTile(cameraButton,sideCamera?"VISTA: LADO":"VISTA: DETRÁS",sideCamera,lime,ink);
+            else
+            {
+                Panel(cameraButton,card);
+                if(GUI.Button(cameraButton,sideCamera?"VISTA: LADO":"VISTA: DETRÁS",selectedStyle))ToggleCamera();
+            }
 
             float right=w-side+12;
             if(!touchMode)

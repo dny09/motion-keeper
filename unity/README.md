@@ -16,6 +16,7 @@ Primer prototipo nativo de Unity. Vive en `unity/` del mismo repositorio; el `in
 - 1: lateral controlado; 2: bote pronto; 3: frontal bombeado; 4: lateral tendido.
 - Mantén Espacio para cargar; suelta para despejar. Sin balón, Espacio realiza un lance.
 - F1: práctica de despejes; F2: GK vs GK contra CPU, primero a tres goles; R: reiniciar.
+- V o el botón **VISTA**: cambiar entre cámara detrás del portero y cámara lateral.
 
 ### Controles táctiles (navegador móvil)
 
@@ -24,6 +25,7 @@ Primer prototipo nativo de Unity. Vive en `unity/` del mismo repositorio; el `in
 - Toca la cuadrícula **APUNTA** y el tipo de golpeo. Mantén **MANTÉN Y SUELTA** para cargar el despeje; levanta el dedo para golpear.
 - Sin balón, el botón **ESTÍRATE** ejecuta una estirada en la dirección del movimiento.
 - Los botones superiores cambian entre práctica y GK vs GK.
+- Toca **VISTA: DETRÁS / LADO** en el panel izquierdo para cambiar de cámara.
 
 ## Arquitectura
 
