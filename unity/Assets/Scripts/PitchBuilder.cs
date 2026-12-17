@@ -1,9 +1,43 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MotionKeeper3D
 {
     public static class PitchBuilder
     {
+        private static readonly Dictionary<Renderer,Material> nearSidelineMaterials=new Dictionary<Renderer,Material>();
+        private static Material nearSidelineGhost;
+
+        public static void SetNearSidelineGhosted(bool ghosted)
+        {
+            if(nearSidelineMaterials.Count==0)
+            {
+                foreach(Renderer renderer in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                {
+                    if(renderer.transform.position.x<=0)continue;
+                    string name=renderer.gameObject.name;
+                    if(name=="Side rebound"||name=="Side terrace"||name=="Side rail"||name=="Pitch advertising"||
+                       name=="Floodlight mast"||name=="Floodlight housing"||name=="Floodlight panel")
+                        nearSidelineMaterials.Add(renderer,renderer.sharedMaterial);
+                }
+            }
+            if(nearSidelineGhost==null)
+            {
+                Shader shader=Resources.Load<Shader>("SideStandGhost");
+                if(shader!=null)
+                {
+                    nearSidelineGhost=new Material(shader);
+                    nearSidelineGhost.color=new Color(.42f,.70f,.73f,.025f);
+                }
+            }
+            foreach(KeyValuePair<Renderer,Material> pair in nearSidelineMaterials)
+            {
+                if(pair.Key==null)continue;
+                pair.Key.sharedMaterial=ghosted&&nearSidelineGhost!=null?nearSidelineGhost:pair.Value;
+                pair.Key.enabled=!ghosted||nearSidelineGhost!=null;
+            }
+        }
+
         public static Material Mat(Color color)
         {
             Material baseMaterial=Resources.Load<Material>("MotionKeeperBase");
