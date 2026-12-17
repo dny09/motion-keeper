@@ -32,7 +32,7 @@ namespace MotionKeeper3D
 
         void Start()
         {
-            touchMode = Application.isMobilePlatform || Input.touchSupported;
+            touchMode = Application.isMobilePlatform;
             Application.targetFrameRate = 60;
             Time.fixedDeltaTime = .01f;
             PitchBuilder.Create();
@@ -383,51 +383,57 @@ namespace MotionKeeper3D
             GUI.Label(new Rect(22,94,side-44,22),mode==Mode.Practice?"PRÁCTICA":"GK VS GK",smallStyle);
             GUI.Label(new Rect(18,116,side-36,42),mode==Mode.Practice?attempts.ToString():us+" : "+them,titleStyle);
             GUI.Label(new Rect(22,153,side-44,16),mode==Mode.Practice?"INTENTOS":"MARCADOR",smallStyle);
-            GUI.Label(new Rect(16,184,side-32,22),"PUNTERÍA",smallStyle);
-            float cell=40f;
-            for(int i=0;i<9;i++)
+            if(!touchMode)
             {
-                bool active=owner==Possession.Player && i==aimRow*3+aimCol;
-                Rect r=new Rect(16+i%3*44,212+i/3*44,40,40);
-                Panel(r,active?lime:card);
-                GUI.color=active?ink:Color.white;
-                GUI.Label(r,"QWEASDZXC"[i].ToString(),selectedStyle);
-                GUI.color=Color.white;
+                GUI.Label(new Rect(16,184,side-32,22),"PUNTERÍA",smallStyle);
+                for(int i=0;i<9;i++)
+                {
+                    bool active=owner==Possession.Player && i==aimRow*3+aimCol;
+                    Rect r=new Rect(16+i%3*44,212+i/3*44,40,40);
+                    Panel(r,active?lime:card);
+                    GUI.color=active?ink:Color.white;
+                    GUI.Label(r,"QWEASDZXC"[i].ToString(),selectedStyle);
+                    GUI.color=Color.white;
+                }
             }
             Panel(new Rect(12,h-95,side-24,81),card);
-            GUI.Label(new Rect(22,h-88,side-44,72),"F1  Práctica\nF2  GK vs GK\nR    Reiniciar",smallStyle);
+            GUI.Label(new Rect(22,h-88,side-44,72),touchMode?"TOCA  Práctica\no GK vs GK\nARRIBA  Elegir modo":"F1  Práctica\nF2  GK vs GK\nR    Reiniciar",smallStyle);
 
             float right=w-side+12;
-            GUI.Label(new Rect(right+4,24,side-32,22),"GOLPEO",smallStyle);
-            for(int i=0;i<4;i++)
+            if(!touchMode)
             {
-                Rect r=new Rect(right,58+i*51,side-24,45);
-                Panel(r,i==technique?new Color(.17f,.26f,.17f):card);
-                if(i==technique)Panel(new Rect(r.x,r.y,4,r.height),lime);
-                GUI.color=i==technique?lime:Color.white;
-                GUI.Label(new Rect(r.x+11,r.y+5,25,34),(i+1).ToString(),labelStyle);
-                GUI.Label(new Rect(r.x+34,r.y+5,r.width-40,37),names[i],smallStyle);
-                GUI.color=Color.white;
+                GUI.Label(new Rect(right+4,24,side-32,22),"GOLPEO",smallStyle);
+                for(int i=0;i<4;i++)
+                {
+                    Rect r=new Rect(right,58+i*51,side-24,45);
+                    Panel(r,i==technique?new Color(.17f,.26f,.17f):card);
+                    if(i==technique)Panel(new Rect(r.x,r.y,4,r.height),lime);
+                    GUI.color=i==technique?lime:Color.white;
+                    GUI.Label(new Rect(r.x+11,r.y+5,25,34),(i+1).ToString(),labelStyle);
+                    GUI.Label(new Rect(r.x+34,r.y+5,r.width-40,37),names[i],smallStyle);
+                    GUI.color=Color.white;
+                }
             }
             float power=charging?charge:kicking?kickPower:0;
-            GUI.Label(new Rect(right+4,282,side-32,25),"POTENCIA  "+Mathf.RoundToInt(power*100)+"%",smallStyle);
-            Panel(new Rect(right+4,314,side-32,9),card);
-            Panel(new Rect(right+4,314,(side-32)*power,9),lime);
-            GUI.Label(new Rect(right+4,335,side-32,43),"Mantén ESPACIO\ny suelta",smallStyle);
+            float powerY=touchMode?58:282;
+            GUI.Label(new Rect(right+4,powerY,side-32,25),"POTENCIA  "+Mathf.RoundToInt(power*100)+"%",smallStyle);
+            Panel(new Rect(right+4,powerY+32,side-32,9),card);
+            Panel(new Rect(right+4,powerY+32,(side-32)*power,9),lime);
+            GUI.Label(new Rect(right+4,powerY+53,side-32,43),touchMode?"Mantén el botón\ny suelta":"Mantén ESPACIO\ny suelta",smallStyle);
             if(technique==3)
             {
                 int precision=Mathf.RoundToInt(100f-45f*power*power);
                 GUI.color=lime;
-                GUI.Label(new Rect(right+4,371,side-32,18),"PRECISIÓN  "+precision+"%",smallStyle);
+                GUI.Label(new Rect(right+4,powerY+89,side-32,18),"PRECISIÓN  "+precision+"%",smallStyle);
                 GUI.color=Color.white;
             }
             if(lastSpeed>0)
             {
-                Panel(new Rect(right,391,side-24,59),card);
-                GUI.color=lime;GUI.Label(new Rect(right+5,398,side-34,35),Mathf.RoundToInt(lastSpeed)+" km/h",titleStyle);GUI.color=Color.white;
+                Panel(new Rect(right,powerY+109,side-24,59),card);
+                GUI.color=lime;GUI.Label(new Rect(right+5,powerY+116,side-34,35),Mathf.RoundToInt(lastSpeed)+" km/h",titleStyle);GUI.color=Color.white;
             }
             Panel(new Rect(right,h-95,side-24,81),card);
-            GUI.Label(new Rect(right+9,h-88,side-42,72),"FLECHAS  Mover\nQWE/ASD/ZXC  Apuntar\nSIN BALÓN  Estirada",smallStyle);
+            GUI.Label(new Rect(right+9,h-88,side-42,72),touchMode?"TOCA  Mover\nAPUNTA  Dirección\nSIN BALÓN  Estírate":"FLECHAS  Mover\nQWE/ASD/ZXC  Apuntar\nSIN BALÓN  Estirada",smallStyle);
             if(touchMode)
             {
                 TouchTile(new Rect(w*.5f-125,10,120,44),"PRÁCTICA",mode==Mode.Practice,lime,ink);
