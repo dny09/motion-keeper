@@ -13,7 +13,7 @@ namespace MotionKeeper3D
         private Transform skinRightArm,skinRightForeArm,skinRightHand;
         private Transform skinLeftUpLeg,skinLeftLeg,skinRightUpLeg,skinRightLeg;
         private Vector3 velocity, leftFoot, rightFoot, leftStart, rightStart, stepTarget;
-        private float held, cadence, stepAge, stepDuration, yaw, kickBlend;
+        private float held, cadence, stepAge, stepDuration, yaw, kickBlend, backpedalBlend;
         private bool stepping, stepLeft, diving;
         private int diveSide, recoveryStyle;
         private float diveElevation;
@@ -118,7 +118,7 @@ namespace MotionKeeper3D
         public void ResetAt(Vector3 p,float facing)
         {
             transform.position=p;transform.rotation=Quaternion.Euler(0,facing,0);yaw=facing;
-            velocity=Vector3.zero;held=cadence=stepAge=kickBlend=0;recoveryStyle=0;stepping=diving=false;stepLeft=true;
+            velocity=Vector3.zero;held=cadence=stepAge=kickBlend=backpedalBlend=0;recoveryStyle=0;stepping=diving=false;stepLeft=true;
             leftFoot=p+transform.right*-.14f;rightFoot=p+transform.right*.14f;
             leftFoot.y=rightFoot.y=.065f;Pose(false,0,0,0);
         }
@@ -127,11 +127,14 @@ namespace MotionKeeper3D
             yaw=Mathf.MoveTowardsAngle(yaw,rival?180:0,18);
             transform.rotation=Quaternion.Euler(0,yaw,0);
         }
-        public void Move(Vector3 input,float dt,bool holding,int side)
+        public void Move(Vector3 input,float dt,bool holding,int side,bool ballInFront)
         {
             float speed=velocity.magnitude;
             held=input.sqrMagnitude>.04f?held+dt:0;
             float targetSpeed=(holding?4.85f:5.8f)*Mathf.Lerp(.40f,1,Mathf.SmoothStep(0,1,Mathf.Clamp01(held/.52f)));
+            Vector3 fieldForward=Vector3.forward*-side;
+            bool backpedaling=ballInFront&&Vector3.Dot(input,fieldForward)<-.2f;
+            if(backpedaling)targetSpeed*=.78f;
             Vector3 wish=input*targetSpeed;
             float accel=Vector3.Dot(velocity,wish)<0?26f:input.sqrMagnitude<.02f?22f:16f;
             velocity=Vector3.MoveTowards(velocity,wish,accel*dt);
@@ -139,9 +142,11 @@ namespace MotionKeeper3D
             p.x=Mathf.Clamp(p.x,-MotionKeeperGame.HalfWidth+.36f,MotionKeeperGame.HalfWidth-.36f);
             p.z=side<0?Mathf.Clamp(p.z,-MotionKeeperGame.HalfLength+.38f,-.55f):Mathf.Clamp(p.z,.55f,MotionKeeperGame.HalfLength-.38f);
             transform.position=p;velocity=(p-prev)/dt;speed=velocity.magnitude;
-            if(speed>.25f)yaw=Mathf.MoveTowardsAngle(yaw,Mathf.Atan2(velocity.x,velocity.z)*Mathf.Rad2Deg,540*dt);
+            if(backpedaling)yaw=Mathf.MoveTowardsAngle(yaw,side<0?0:180,540*dt);
+            else if(speed>.25f)yaw=Mathf.MoveTowardsAngle(yaw,Mathf.Atan2(velocity.x,velocity.z)*Mathf.Rad2Deg,540*dt);
             transform.rotation=Quaternion.Euler(0,yaw,0);
-            float stride=Mathf.Lerp(.29f,.16f,Mathf.Clamp01(speed/5));
+            backpedalBlend=Mathf.MoveTowards(backpedalBlend,backpedaling?1:0,dt*8);
+            float stride=Mathf.Lerp(Mathf.Lerp(.29f,.16f,Mathf.Clamp01(speed/5)),.14f,backpedalBlend);
             if(!stepping)
             {
                 Vector3 f=stepLeft?leftFoot:rightFoot;
@@ -159,7 +164,7 @@ namespace MotionKeeper3D
                 Vector3 desired=p+transform.right*(stepLeft?-.13f:.13f)+velocity*(stepDuration-stepAge+.075f);
                 desired.y=.065f;stepTarget=Vector3.Lerp(stepTarget,desired,Mathf.Clamp01(dt*18));
                 Vector3 f=Vector3.Lerp(stepLeft?leftStart:rightStart,stepTarget,Mathf.SmoothStep(0,1,phase));
-                f.y+=Mathf.Sin(Mathf.PI*phase)*Mathf.Lerp(.055f,.20f,Mathf.Clamp01(speed/5));
+                f.y+=Mathf.Sin(Mathf.PI*phase)*Mathf.Lerp(Mathf.Lerp(.055f,.20f,Mathf.Clamp01(speed/5)),.10f,backpedalBlend);
                 if(stepLeft)leftFoot=f;else rightFoot=f;
                 if(phase>=1){stepping=false;stepLeft=!stepLeft;}
             }
@@ -170,15 +175,15 @@ namespace MotionKeeper3D
         void Pose(bool holding,float speed,float phase,int sign)
         {
             float moving=Mathf.Clamp01(speed/4.8f),stride=stepping?Mathf.Sin(Mathf.PI*phase):0;
-            float dip=(1-moving)*.035f+stride*.035f, hipY=.93f-dip;
+            float dip=(1-moving)*.035f+stride*.035f+backpedalBlend*.07f, hipY=.93f-dip;
             float lateralRecover=recoveryStyle==3?kickBlend:0;
-            visual.localRotation=Quaternion.Euler(moving*8-lateralRecover*9,-lateralRecover*20,-velocity.x*.5f+lateralRecover*12);
+            visual.localRotation=Quaternion.Euler(moving*8+backpedalBlend*3-lateralRecover*9,-lateralRecover*20,-velocity.x*.5f+lateralRecover*12);
             visual.localPosition=Vector3.zero;
             hips.localPosition=new Vector3(0,hipY,0);
             chest.localPosition=new Vector3(0,hipY+.34f,.045f*moving);
             chest.localRotation=Quaternion.Euler(0,-sign*stride*8*moving,sign*stride*3);
             head.localPosition=new Vector3(0,hipY+.72f,.04f*moving);
-            head.localRotation=Quaternion.Euler(-moving*4,sign*stride*4,0);
+            head.localRotation=Quaternion.Euler(-moving*4-backpedalBlend*3,sign*stride*4,0);
             Vector3 lf=visual.InverseTransformPoint(leftFoot),rf=visual.InverseTransformPoint(rightFoot);
             Leg(-1,lf,hipY,lUpper,lLower,lBoot);
             Leg(1,Vector3.Lerp(rf,new Vector3(.50f,.54f,.56f),lateralRecover),hipY,rUpper,rLower,rBoot);
@@ -190,10 +195,12 @@ namespace MotionKeeper3D
                 lh=Vector3.Lerp(new Vector3(-.105f,hipY+.25f,.30f),new Vector3(-.33f,hipY+.15f,.02f+sign*stride*.22f),one);
                 rh=Vector3.Lerp(new Vector3(.105f,hipY+.25f,.30f),new Vector3(.31f,hipY+.13f,.19f),one);
             }
+            lh=Vector3.Lerp(lh,new Vector3(-.35f,hipY+.42f,.29f+sign*stride*.06f),backpedalBlend);
+            rh=Vector3.Lerp(rh,new Vector3(.35f,hipY+.42f,.29f-sign*stride*.06f),backpedalBlend);
             lh=Vector3.Lerp(lh,new Vector3(-.44f,1.13f,.10f),lateralRecover);
             rh=Vector3.Lerp(rh,new Vector3(.30f,1.02f,.38f),lateralRecover);
             Arms(lh,rh,hipY);
-            Vector3 gripLocal=Vector3.Lerp((lh+rh)*.5f+Vector3.forward*.025f,rh+new Vector3(-.07f,.085f,.025f),one);
+            Vector3 gripLocal=Vector3.Lerp((lh+rh)*.5f+Vector3.forward*.025f,rh+new Vector3(-.07f,.085f,.025f),one*(1-backpedalBlend));
             grip=transform.InverseTransformPoint(visual.TransformPoint(gripLocal));
         }
         static void Segment(Transform t,Vector3 a,Vector3 b,float width)
