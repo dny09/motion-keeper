@@ -16,9 +16,9 @@ Primer prototipo nativo de Unity. Vive en `unity/` del mismo repositorio; el `in
 - 1: lateral controlado; 2: bote pronto; 3: frontal bombeado; 4: lateral tendido.
 - Mantén Espacio para cargar; suelta para despejar. Sin balón, Espacio realiza un lance.
 - F1: práctica de despejes; F2: GK vs GK contra CPU, primero a tres goles; R: reiniciar.
-- V o el botón **VISTA**: cambiar entre cámara detrás del portero y cámara lateral.
+- V o el botón **VISTA**: recorrer **Detrás → Lado: cancha → Lado: seguir**. La vista de cancha es fija y muestra el campo completo; la de seguimiento se mueve con el portero.
 - `−` / `+` (también teclado numérico) o los botones **ZOOM**: alejar y acercar la cámara en pasos de 10 %, entre 60 % y 140 %.
-- GK vs GK abre la cámara para mostrar ambas porterías y al portero rival. Al cambiar de modo, el zoom vuelve a 100 %; reiniciar la partida conserva el ajuste.
+- GK vs GK abre la cámara trasera para mostrar ambas porterías y al portero rival. **Lado: cancha** ofrece la vista lateral completa en ambos modos. Al cambiar de modo, el zoom vuelve a 100 %; al entrar a la panorámica, un zoom superior a 100 % baja a 100 % para encuadrar la cancha.
 - En la cámara lateral, las flechas se orientan con la pantalla: izquierda/derecha desplazan al portero horizontalmente y arriba/abajo lo alejan o acercan a la cámara.
 
 ### Controles táctiles (navegador móvil)
@@ -28,7 +28,7 @@ Primer prototipo nativo de Unity. Vive en `unity/` del mismo repositorio; el `in
 - Toca la cuadrícula **APUNTA** y el tipo de golpeo. Mantén **MANTÉN Y SUELTA** para cargar el despeje; levanta el dedo para golpear.
 - Sin balón, el botón **ESTÍRATE** ejecuta una estirada en la dirección del movimiento.
 - Los botones superiores cambian entre práctica y GK vs GK.
-- Toca **VISTA: DETRÁS / LADO** en el panel izquierdo para cambiar de cámara.
+- Toca **VISTA: DETRÁS / LADO: CANCHA / LADO: SEGUIR** en el panel izquierdo para recorrer las tres cámaras.
 - Toca **−** o **+** junto al porcentaje para ajustar el zoom.
 - El control de movimiento también sigue las direcciones de la pantalla en la cámara lateral.
 
