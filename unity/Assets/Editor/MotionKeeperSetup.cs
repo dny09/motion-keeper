@@ -74,7 +74,18 @@ namespace MotionKeeper3D
                 throw new System.Exception("El build no generó index.html.");
             // Keep a held touch on the game canvas from scrolling or zooming the mobile page.
             string html=File.ReadAllText(index);
-            File.WriteAllText(index,html.Replace("</head>","<style>#unity-canvas{touch-action:none}body{overscroll-behavior:none}</style></head>"));
+            const string mobileStyle = @"<style>
+                #unity-canvas { touch-action:none }
+                body { overscroll-behavior:none }
+                @media (pointer:coarse) and (orientation:landscape) {
+                    html,body { margin:0; overflow:hidden; background:#08151a }
+                    #unity-container { position:fixed!important; inset:0!important; transform:none!important;
+                        width:100%!important; height:100%!important }
+                    #unity-canvas { display:block; width:100%!important; height:100%!important }
+                    #unity-footer { display:none }
+                }
+            </style>";
+            File.WriteAllText(index,html.Replace("</head>",mobileStyle+"</head>"));
             Debug.Log("Motion Keeper 3D WebGL: "+output);
         }
     }
