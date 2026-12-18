@@ -89,44 +89,102 @@ namespace MotionKeeper3D
             }
         }
 
+        readonly TouchJoystick joystick = new TouchJoystick();
+        GUIStyle mobileText;
+
         void ReadTouchControls()
         {
-            float scale=Mathf.Min(Screen.width/1000f,Screen.height/600f);
-            if(scale<=0)return;
-            float w=Screen.width/scale,h=Screen.height/scale;
-            touchMoveInput=Vector3.zero;
-            touchShootPressed=touchShootReleased=false;
-            bool shotFingerActive=false;
-            Rect pad=new Rect(176,h-180,170,170);
-            Rect shot=new Rect(w-324,h-158,150,146);
-            for(int i=0;i<Input.touchCount;i++)
+            var layout = new TouchLayout(Screen.safeArea);
+            joystick.Read(layout);
+            touchMoveInput = joystick.Movement;
+            touchShootPressed = touchShootReleased = false;
+            bool shotActive = false;
+            for (int i = 0; i < Input.touchCount; i++)
             {
-                Touch finger=Input.GetTouch(i);
-                Vector2 pos=new Vector2(finger.position.x/scale,(Screen.height-finger.position.y)/scale);
-                bool active=finger.phase!=TouchPhase.Ended && finger.phase!=TouchPhase.Canceled;
-                if(active && pad.Contains(pos))
+                Touch finger = Input.GetTouch(i);
+                Vector2 pos = layout.Position(finger);
+                if (finger.phase == TouchPhase.Began)
                 {
-                    Vector2 offset=(pos-pad.center)/67f;
-                    touchMoveInput=Vector3.ClampMagnitude(new Vector3(offset.x,0,-offset.y),1);
+                    if (touchShootFinger < 0 && Vector2.Distance(pos,layout.Shot) <= TouchLayout.ShotRadius)
+                    {
+                        touchShootFinger = finger.fingerId;
+                        touchShootPressed = true;
+                    }
+                    for (int aim = 0; aim < 9; aim++)
+                        if (layout.Aim(aim).Contains(pos)) { aimCol = aim%3; aimRow = aim/3; }
+                    for (int style = 0; style < 4; style++)
+                        if (layout.Style(style).Contains(pos)) technique = style;
+                    if (layout.Practice.Contains(pos)) ResetMatch(Mode.Practice);
+                    if (layout.Duel.Contains(pos)) ResetMatch(Mode.Duel);
+                    if (layout.Camera.Contains(pos)) ToggleCamera();
+                    if (layout.Minus.Contains(pos)) AdjustZoom(-10);
+                    if (layout.Plus.Contains(pos)) AdjustZoom(10);
                 }
-                if(finger.phase==TouchPhase.Began)
-                {
-                    if(shot.Contains(pos)){touchShootFinger=finger.fingerId;touchShootPressed=true;}
-                    for(int aim=0;aim<9;aim++)
-                        if(new Rect(176+aim%3*57,68+aim/3*57,53,53).Contains(pos))
-                        {aimCol=aim%3;aimRow=aim/3;}
-                    for(int style=0;style<4;style++)
-                        if(new Rect(w-324,68+style*55,150,49).Contains(pos))technique=style;
-                    if(new Rect(w*.5f-125,10,120,44).Contains(pos))ResetMatch(Mode.Practice);
-                    if(new Rect(w*.5f+5,10,120,44).Contains(pos))ResetMatch(Mode.Duel);
-                    if(CameraButtonRect().Contains(pos))ToggleCamera();
-                    if(ZoomOutRect().Contains(pos))AdjustZoom(-10);
-                    if(ZoomInRect().Contains(pos))AdjustZoom(10);
-                }
-                if(finger.fingerId==touchShootFinger && active)shotFingerActive=true;
+                if (finger.fingerId != touchShootFinger) continue;
+                if (finger.phase == TouchPhase.Canceled) charging = false;
+                else if (finger.phase == TouchPhase.Ended) touchShootReleased = true;
+                else shotActive = true;
             }
-            if(touchShootFinger>=0 && !shotFingerActive)
-            {touchShootReleased=true;touchShootFinger=-1;}
+            if (!shotActive)
+            {
+                if (touchShootFinger >= 0 && !touchShootReleased) charging = false;
+                touchShootFinger = -1;
+            }
+        }
+
+        void DrawTouchControls(Color lime, Color ink)
+        {
+            var layout = new TouchLayout(Screen.safeArea);
+            GUI.matrix = Matrix4x4.TRS(layout.origin,Quaternion.identity,Vector3.one*layout.scale);
+            if (mobileText == null) mobileText = new GUIStyle(selectedStyle){fontSize=18};
+            Color dark = new Color(.025f,.08f,.11f,.78f);
+            float mid = layout.width*.5f;
+            void Tile(Rect rect, string label, bool active = false)
+            {
+                TouchLayout.Round(rect,active ? lime : dark,14);
+                GUI.color = active ? ink : Color.white;
+                GUI.Label(rect,label,mobileText);
+                GUI.color = Color.white;
+            }
+            Tile(layout.Practice,"PRÁCTICA",mode==Mode.Practice);
+            Tile(layout.Duel,"GK VS GK",mode==Mode.Duel);
+            Tile(new Rect(mid-130,12,212,56),mode==Mode.Practice ? "INTENTOS   "+attempts : us+"   :   "+them);
+            Tile(layout.Camera,CameraButtonLabel());
+            Tile(layout.Minus,"-");
+            Tile(new Rect(layout.width-141,12,66,56),zoomPercent+"%");
+            Tile(layout.Plus,"+");
+
+            Tile(new Rect(16,80,184,206),"");
+            GUI.Label(new Rect(16,81,184,30),"APUNTA",mobileText);
+            for (int i=0;i<9;i++)
+            {
+                Rect cell = layout.Aim(i);
+                bool selected = i==aimRow*3+aimCol;
+                TouchLayout.Round(new Rect(cell.x+2,cell.y+2,56,52),new Color(1,1,1,.13f),9);
+                TouchLayout.Disc(cell.center,selected ? 14 : 6,selected ? lime : Color.white);
+                if(selected) TouchLayout.Disc(cell.center,6,ink);
+            }
+            for (int i=0;i<4;i++) Tile(layout.Style(i),names[i],i==technique);
+            joystick.Draw(layout.Stick,lime);
+
+            float power = charging ? charge : kicking ? kickPower : 0;
+            Vector2 shot = layout.Shot;
+            bool attack = owner==Possession.Player;
+            TouchLayout.Disc(shot,TouchLayout.ShotRadius,lime);
+            TouchLayout.Disc(shot,TouchLayout.ShotRadius-5,charging ? lime : ink);
+            GUI.color = charging ? ink : Color.white;
+            GUI.Label(new Rect(shot.x-78,shot.y-45,156,90), charging ? "SUELTA\n"+Mathf.RoundToInt(power*100)+"%" :
+                attack ? "MANTÉN\nY SUELTA" : "ESTÍRATE",mobileText);
+            GUI.color = Color.white;
+            if (charging || kicking)
+            {
+                Rect bar = new Rect(shot.x-86,shot.y-107,172,10);
+                TouchLayout.Round(bar,dark,5);
+                Panel(new Rect(bar.x,bar.y,bar.width*power,bar.height),lime);
+                if (technique==3) Tile(new Rect(shot.x-96,shot.y-151,192,38),"PRECISIÓN "+Mathf.RoundToInt(100-45*power*power)+"%");
+            }
+            else if (lastSpeed>0) Tile(new Rect(shot.x-74,shot.y-142,148,40),Mathf.RoundToInt(lastSpeed)+" km/h");
+            if (owner==Possession.Goal || finished) Tile(new Rect(mid-165,86,330,56),notice,true);
         }
 
         void Update()
@@ -369,17 +427,17 @@ namespace MotionKeeper3D
 
         Rect CameraButtonRect()
         {
-            return new Rect(12,touchMode?190:355,140,46);
+            return new Rect(12,355,140,46);
         }
 
         Rect ZoomOutRect()
         {
-            return new Rect(12,touchMode?262:430,42,40);
+            return new Rect(12,430,42,40);
         }
 
         Rect ZoomInRect()
         {
-            return new Rect(110,touchMode?262:430,42,40);
+            return new Rect(110,430,42,40);
         }
 
         void AdjustZoom(int change)
@@ -426,21 +484,13 @@ namespace MotionKeeper3D
             GUI.color=Color.white;
         }
 
-        void TouchTile(Rect rect,string text,bool active,Color lime,Color ink)
-        {
-            Panel(rect,active?lime:new Color(.06f,.15f,.17f,.9f));
-            GUI.color=active?ink:Color.white;
-            GUI.Label(rect,text,selectedStyle);
-            GUI.color=Color.white;
-        }
-
         void OnGUI()
         {
             if(player==null)return;
             float scale=Mathf.Min(Screen.width/1000f,Screen.height/600f);
             if(scale<=0)return;
             float w=Screen.width/scale,h=Screen.height/scale,side=164f;
-            matchCamera.rect=new Rect(side*scale/Screen.width,0,1-2*side*scale/Screen.width,1);
+            matchCamera.rect=touchMode ? new Rect(0,0,1,1) : new Rect(side*scale/Screen.width,0,1-2*side*scale/Screen.width,1);
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
             Color ink=new Color(.035f,.075f,.075f),card=new Color(.075f,.15f,.15f),lime=new Color(.86f,1f,.39f),muted=new Color(.76f,.85f,.81f);
             if(titleStyle==null)
@@ -450,6 +500,7 @@ namespace MotionKeeper3D
                 smallStyle=new GUIStyle(GUI.skin.label){fontSize=11,fontStyle=FontStyle.Bold,wordWrap=true,normal={textColor=muted}};
                 selectedStyle=new GUIStyle(labelStyle){alignment=TextAnchor.MiddleCenter};
             }
+            if(touchMode) { DrawTouchControls(lime,ink); return; }
             Panel(new Rect(0,0,side,h),ink);
             Panel(new Rect(w-side,0,side,h),ink);
             Panel(new Rect(side,0,w-2*side,5),lime);
@@ -461,67 +512,48 @@ namespace MotionKeeper3D
             GUI.Label(new Rect(22,94,side-44,22),mode==Mode.Practice?"PRÁCTICA":"GK VS GK",smallStyle);
             GUI.Label(new Rect(18,116,side-36,42),mode==Mode.Practice?attempts.ToString():us+" : "+them,titleStyle);
             GUI.Label(new Rect(22,153,side-44,16),mode==Mode.Practice?"INTENTOS":"MARCADOR",smallStyle);
-            if(!touchMode)
+            GUI.Label(new Rect(16,184,side-32,22),"PUNTERÍA",smallStyle);
+            for(int i=0;i<9;i++)
             {
-                GUI.Label(new Rect(16,184,side-32,22),"PUNTERÍA",smallStyle);
-                for(int i=0;i<9;i++)
-                {
-                    bool active=owner==Possession.Player && i==aimRow*3+aimCol;
-                    Rect r=new Rect(16+i%3*44,212+i/3*44,40,40);
-                    Panel(r,active?lime:card);
-                    GUI.color=active?ink:Color.white;
-                    GUI.Label(r,"QWEASDZXC"[i].ToString(),selectedStyle);
-                    GUI.color=Color.white;
-                }
+                bool active=owner==Possession.Player && i==aimRow*3+aimCol;
+                Rect r=new Rect(16+i%3*44,212+i/3*44,40,40);
+                Panel(r,active?lime:card);
+                GUI.color=active?ink:Color.white;
+                GUI.Label(r,"QWEASDZXC"[i].ToString(),selectedStyle);
+                GUI.color=Color.white;
             }
             Panel(new Rect(12,h-95,side-24,81),card);
-            GUI.Label(new Rect(22,h-88,side-44,72),touchMode?"TOCA  Práctica\no GK vs GK\nARRIBA  Elegir modo":"F1  Práctica\nF2  GK vs GK\nV    Cambiar cámara\nR    Reiniciar",smallStyle);
+            GUI.Label(new Rect(22,h-88,side-44,72),"F1  Práctica\nF2  GK vs GK\nV    Cambiar cámara\nR    Reiniciar",smallStyle);
             Rect cameraButton=CameraButtonRect();
-            if(touchMode)
-                TouchTile(cameraButton,CameraButtonLabel(),cameraView!=CameraView.Behind,lime,ink);
-            else
-            {
-                Panel(cameraButton,card);
-                if(GUI.Button(cameraButton,CameraButtonLabel(),selectedStyle))ToggleCamera();
-            }
-            float zoomY=touchMode?262:430;
+            Panel(cameraButton,card);
+            if(GUI.Button(cameraButton,CameraButtonLabel(),selectedStyle))ToggleCamera();
+            float zoomY=430;
             GUI.Label(new Rect(12,zoomY-18,140,18),"ZOOM",smallStyle);
             Rect zoomOut=ZoomOutRect(),zoomIn=ZoomInRect();
             Panel(new Rect(55,zoomY,54,40),card);
             GUI.Label(new Rect(55,zoomY,54,40),zoomPercent+"%",selectedStyle);
-            if(touchMode)
-            {
-                TouchTile(zoomOut,"-",false,lime,ink);
-                TouchTile(zoomIn,"+",false,lime,ink);
-            }
-            else
-            {
-                Panel(zoomOut,card);Panel(zoomIn,card);
-                if(GUI.Button(zoomOut,"-",selectedStyle))AdjustZoom(-10);
-                if(GUI.Button(zoomIn,"+",selectedStyle))AdjustZoom(10);
-            }
+            Panel(zoomOut,card);Panel(zoomIn,card);
+            if(GUI.Button(zoomOut,"-",selectedStyle))AdjustZoom(-10);
+            if(GUI.Button(zoomIn,"+",selectedStyle))AdjustZoom(10);
 
             float right=w-side+12;
-            if(!touchMode)
+            GUI.Label(new Rect(right+4,24,side-32,22),"GOLPEO",smallStyle);
+            for(int i=0;i<4;i++)
             {
-                GUI.Label(new Rect(right+4,24,side-32,22),"GOLPEO",smallStyle);
-                for(int i=0;i<4;i++)
-                {
-                    Rect r=new Rect(right,58+i*51,side-24,45);
-                    Panel(r,i==technique?new Color(.17f,.26f,.17f):card);
-                    if(i==technique)Panel(new Rect(r.x,r.y,4,r.height),lime);
-                    GUI.color=i==technique?lime:Color.white;
-                    GUI.Label(new Rect(r.x+11,r.y+5,25,34),(i+1).ToString(),labelStyle);
-                    GUI.Label(new Rect(r.x+34,r.y+5,r.width-40,37),names[i],smallStyle);
-                    GUI.color=Color.white;
-                }
+                Rect r=new Rect(right,58+i*51,side-24,45);
+                Panel(r,i==technique?new Color(.17f,.26f,.17f):card);
+                if(i==technique)Panel(new Rect(r.x,r.y,4,r.height),lime);
+                GUI.color=i==technique?lime:Color.white;
+                GUI.Label(new Rect(r.x+11,r.y+5,25,34),(i+1).ToString(),labelStyle);
+                GUI.Label(new Rect(r.x+34,r.y+5,r.width-40,37),names[i],smallStyle);
+                GUI.color=Color.white;
             }
             float power=charging?charge:kicking?kickPower:0;
-            float powerY=touchMode?58:282;
+            float powerY=282;
             GUI.Label(new Rect(right+4,powerY,side-32,25),"POTENCIA  "+Mathf.RoundToInt(power*100)+"%",smallStyle);
             Panel(new Rect(right+4,powerY+32,side-32,9),card);
             Panel(new Rect(right+4,powerY+32,(side-32)*power,9),lime);
-            GUI.Label(new Rect(right+4,powerY+53,side-32,43),touchMode?"Mantén el botón\ny suelta":"Mantén ESPACIO\ny suelta",smallStyle);
+            GUI.Label(new Rect(right+4,powerY+53,side-32,43),"Mantén ESPACIO\ny suelta",smallStyle);
             if(technique==3)
             {
                 int precision=Mathf.RoundToInt(100f-45f*power*power);
@@ -535,24 +567,7 @@ namespace MotionKeeper3D
                 GUI.color=lime;GUI.Label(new Rect(right+5,powerY+116,side-34,35),Mathf.RoundToInt(lastSpeed)+" km/h",titleStyle);GUI.color=Color.white;
             }
             Panel(new Rect(right,h-95,side-24,81),card);
-            GUI.Label(new Rect(right+9,h-88,side-42,72),touchMode?"TOCA  Mover\nAPUNTA  Dirección\nSIN BALÓN  Estírate":"FLECHAS  Mover\nQWE/ASD/ZXC  Apuntar\nSIN BALÓN  Estirada",smallStyle);
-            if(touchMode)
-            {
-                TouchTile(new Rect(w*.5f-125,10,120,44),"PRÁCTICA",mode==Mode.Practice,lime,ink);
-                TouchTile(new Rect(w*.5f+5,10,120,44),"GK VS GK",mode==Mode.Duel,lime,ink);
-                GUI.Label(new Rect(176,47,171,18),"APUNTA",smallStyle);
-                for(int i=0;i<9;i++)
-                    TouchTile(new Rect(176+i%3*57,68+i/3*57,53,53),"QWEASDZXC"[i].ToString(),owner==Possession.Player && i==aimRow*3+aimCol,lime,ink);
-                GUI.Label(new Rect(w-324,47,150,18),"ELIGE GOLPEO",smallStyle);
-                for(int i=0;i<4;i++)
-                    TouchTile(new Rect(w-324,68+i*55,150,49),(i+1)+"  "+names[i],i==technique,lime,ink);
-                Panel(new Rect(176,h-180,170,170),new Color(.035f,.09f,.10f,.85f));
-                TouchTile(new Rect(233,h-174,56,52),"▲",touchMoveInput.z>.25f,lime,ink);
-                TouchTile(new Rect(180,h-118,51,52),"◀",touchMoveInput.x<-.25f,lime,ink);
-                TouchTile(new Rect(291,h-118,51,52),"▶",touchMoveInput.x>.25f,lime,ink);
-                TouchTile(new Rect(233,h-62,56,48),"▼",touchMoveInput.z<-.25f,lime,ink);
-                TouchTile(new Rect(w-324,h-158,150,146),owner==Possession.Player?"MANTÉN\nY SUELTA": "ESTÍRATE",charging,lime,ink);
-            }
+            GUI.Label(new Rect(right+9,h-88,side-42,72),"FLECHAS  Mover\nQWE/ASD/ZXC  Apuntar\nSIN BALÓN  Estirada",smallStyle);
             if(owner==Possession.Goal||finished)
             {
                 Panel(new Rect(side+80,46,w-2*side-160,54),ink);

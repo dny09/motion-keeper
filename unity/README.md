@@ -24,11 +24,11 @@ Primer prototipo nativo de Unity. Vive en `unity/` del mismo repositorio; el `in
 ### Controles táctiles (navegador móvil)
 
 - Gira el teléfono a horizontal para tener más espacio de juego.
-- Usa el control de la esquina inferior izquierda para mover al portero.
+- Arrastra el joystick inferior izquierdo para moverte. Cuanto más lo alejes del centro, más rápido correrás. Puedes cargar el tiro con el otro pulgar.
 - Toca la cuadrícula **APUNTA** y el tipo de golpeo. Mantén **MANTÉN Y SUELTA** para cargar el despeje; levanta el dedo para golpear.
 - Sin balón, el botón **ESTÍRATE** ejecuta una estirada en la dirección del movimiento.
 - Los botones superiores cambian entre práctica y GK vs GK.
-- Toca **VISTA: DETRÁS / LADO: CANCHA / LADO: SEGUIR** en el panel izquierdo para recorrer las tres cámaras.
+- Toca **VISTA: DETRÁS / LADO: CANCHA / LADO: SEGUIR** en la parte superior para recorrer las tres cámaras.
 - Toca **−** o **+** junto al porcentaje para ajustar el zoom.
 - El control de movimiento también sigue las direcciones de la pantalla en la cámara lateral.
 
