@@ -20,6 +20,7 @@ namespace MotionKeeper3D
         private Vector3 diveLeftHand,diveRightHand;
         private Vector3 grip;
         public Vector3 Position => transform.position;
+        public Vector3 Velocity => velocity;
         public Vector3 Grip => transform.TransformPoint(grip);
 
         public static KeeperRig Create(string name,Color shirt,Color shorts)
@@ -288,7 +289,7 @@ namespace MotionKeeper3D
             return Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,age));
         }
 
-        public void Dive(Vector3 dir,float age,float dt,bool holding,float holdAge)
+        public void Dive(Vector3 dir,float age,float dt,bool holding,float holdAge,bool rival=false)
         {
             // Push off, glide on the landing side, then tuck a knee under the hips.
             float push=Phase(age,0,.10f);
@@ -300,9 +301,9 @@ namespace MotionKeeper3D
             float speed=5.2f*push*(1-Phase(age,.13f,.63f))+.65f*land*(1-kneel);
             Vector3 p=Position+dir*speed*dt;
             p.x=Mathf.Clamp(p.x,-4.13f,4.13f);
-            p.z=Mathf.Clamp(p.z,-12.62f,-.55f);
+            p.z=rival ? Mathf.Clamp(p.z,.55f,12.62f) : Mathf.Clamp(p.z,-12.62f,-.55f);
             transform.position=p;
-            yaw=Mathf.MoveTowardsAngle(yaw,0,dt*720);
+            yaw=Mathf.MoveTowardsAngle(yaw,rival?180:0,dt*720);
             transform.rotation=Quaternion.Euler(0,yaw,0);
 
             float arc=Mathf.Clamp01((age-.055f)/.61f);
@@ -368,7 +369,7 @@ namespace MotionKeeper3D
             if(!inDive&&p.y<.50f&&speed<5.8f&&Mathf.Abs(local.z)<.66f&&Mathf.Abs(local.x)<.63f){grab=true;return true;}
             float gloveDistance=Mathf.Min(Vector3.Distance(p,lHand.position),Vector3.Distance(p,rHand.position));
             if(gloveDistance<.28f){grab=(grabCommand||inDive)&&speed<22f;return true;}
-            if(Vector3.Distance(p,chest.position)<.34f){grab=grabCommand&&speed<12f;return true;}
+            if(Vector3.Distance(p,chest.position)<.34f){grab=grabCommand&&speed<19.5f;return true;}
             return false;
         }
     }

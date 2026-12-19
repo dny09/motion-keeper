@@ -30,6 +30,11 @@ namespace MotionKeeper3D
         private int touchShootFinger = -1, cameraFinger = -1;
         private float cameraPitch, dragStartPitch, dragStartY, pitchLabelUntil;
         private Vector3 catchOffset;
+        private Vector2 gestureStart, gestureDelta;
+        private bool gestureAttack, gestureUsed;
+        private float gesturePower;
+        private int bufferedSave=-1;
+        private float bufferUntil;
         private string notice = "";
         private GUIStyle titleStyle, labelStyle, smallStyle, selectedStyle;
         private readonly string[] names = { "LATERAL CONTROLADO", "BOTE PRONTO", "FRONTAL BOMBEADO", "LATERAL TENDIDO" };
@@ -82,6 +87,8 @@ namespace MotionKeeper3D
 
         void RestartPossession(bool ours)
         {
+            rival.EndDive();
+            rivalDiveAge=0;
             kicking = charging = false;
             charge = releaseTimer = diveAge = resetTimer = recoveryTimer = 0;
             catchCooldown = .12f; holdAge = 0;
@@ -91,9 +98,22 @@ namespace MotionKeeper3D
         void SetOwner(Possession next,bool caught=false)
         {
             saveZone=-1; grabUntil=0;
+            touchShootFinger=-1;
+            bufferedSave=-1;
             ballTrail.emitting = false;
             ballTrail.Clear();
             owner = next; holdAge = 0;
+            if(next==Possession.Rival)
+            {
+                rivalRelease=Random.Range(.83f,1.45f);
+                rivalStyle=Random.value<.28f ? 3 : Random.Range(0,2);
+                rivalPower=Random.Range(.54f,.85f);
+            }
+            else if(next==Possession.Free)
+            {
+                rivalReadDelay=Random.Range(.16f,.29f);
+                rivalError=Random.Range(-.32f,.32f);
+            }
             bool held = next == Possession.Player || next == Possession.Rival;
             if (held)
             {
@@ -130,9 +150,20 @@ namespace MotionKeeper3D
         int PredictSave()
         {
             if(mode!=Mode.Duel || owner!=Possession.Free || diveAge>0 || finished) return -1;
+            if(!PredictCrossing(player.Position.z+.25f,-1,out Vector3 hit,out saveETA)) return -1;
+            float dx=hit.x-player.Position.x;
+            saveOffset=Mathf.Abs(dx);
+            int column=dx<-.43f ? 0 : dx>.43f ? 2 : 1;
+            int row=hit.y>1.40f ? 0 : hit.y<.72f ? 2 : 1;
+            return row*3+column;
+        }
+
+        bool PredictCrossing(float plane,int direction,out Vector3 hit,out float eta)
+        {
+            hit=Vector3.zero;
+            eta=0;
             Vector3 p=ball.position, v=ball.linearVelocity;
-            float plane=player.Position.z+.25f;
-            if(v.z>=-1f || p.z<=plane) return -1;
+            if(v.z*direction<=1f || (plane-p.z)*direction<=0) return false;
             float dt=Time.fixedDeltaTime;
             float damping=1f-ball.linearDamping*dt;
             Vector3 gravityStep=Physics.gravity*dt;
@@ -153,16 +184,13 @@ namespace MotionKeeper3D
                     p.x=Mathf.Sign(p.x)*(HalfWidth-.11f);
                     v.x*=-bounce;
                 }
-                if(p.z>plane) continue;
-                Vector3 hit=Vector3.Lerp(prev,p,Mathf.InverseLerp(prev.z,p.z,plane));
-                float dx=hit.x-player.Position.x;
-                saveETA=t+dt*Mathf.InverseLerp(prev.z,p.z,plane);
-                saveOffset=Mathf.Abs(dx);
-                int column=dx<-.43f ? 0 : dx>.43f ? 2 : 1;
-                int row=hit.y>1.40f ? 0 : hit.y<.72f ? 2 : 1;
-                return row*3+column;
+                if((plane-p.z)*direction>0) continue;
+                float fraction=Mathf.InverseLerp(prev.z,p.z,plane);
+                hit=Vector3.Lerp(prev,p,fraction);
+                eta=t+dt*fraction;
+                return true;
             }
-            return -1;
+            return false;
         }
 
         void DrawSaveHint(float width,float height,Color lime,Color ink)
@@ -193,7 +221,7 @@ namespace MotionKeeper3D
         // Only a finger that starts on the open pitch can adjust elevation.
         void ReadCameraDrag(TouchLayout layout)
         {
-            Rect field = new Rect(272,80,layout.width-496,layout.height-180);
+            Rect field = new Rect(272,80,layout.width*.60f-272,layout.height-180);
             for (int i=0;i<Input.touchCount;i++)
             {
                 Touch finger=Input.GetTouch(i);
@@ -217,10 +245,21 @@ namespace MotionKeeper3D
             cameraFinger=-1;
         }
 
+        static int GestureZone(Vector2 delta)
+        {
+            // Screen coordinates grow downward. Split the stroke into eight sectors.
+            float cutoff=delta.magnitude*.3826834f;
+            int col=Mathf.Abs(delta.x)<cutoff ? 1 : delta.x<0 ? 0 : 2;
+            int row=Mathf.Abs(delta.y)<cutoff ? 1 : delta.y<0 ? 0 : 2;
+            return row*3+col;
+        }
+
         void ReadTouchControls()
         {
             var layout = new TouchLayout(Screen.safeArea);
             touchSave=-1;
+            gesturePower=0;
+            Rect actionArea=new Rect(layout.width*.60f,80,layout.width*.40f-208,layout.height-180);
             ReadCameraDrag(layout);
             joystick.Read(layout);
             touchMoveInput = joystick.Movement;
@@ -234,10 +273,17 @@ namespace MotionKeeper3D
                 {
                     if (saveZone>=0 && new Rect(layout.width*.5f-150,layout.height-88,300,64).Contains(pos))
                         touchSave=saveZone;
-                    if (touchShootFinger < 0 && Vector2.Distance(pos,layout.Shot) <= TouchLayout.ShotRadius)
+                    bool onButton=Vector2.Distance(pos,layout.Shot)<=TouchLayout.ShotRadius;
+                    if (touchShootFinger<0 && diveAge<=0 && !kicking && (owner!=Possession.Player || recoveryTimer<=0) &&
+                        (owner==Possession.Player || (mode==Mode.Duel && owner==Possession.Free)) &&
+                        (onButton || actionArea.Contains(pos)) && touchSave<0)
                     {
-                        touchShootFinger = finger.fingerId;
-                        touchShootPressed = true;
+                        touchShootFinger=finger.fingerId;
+                        gestureStart=pos;
+                        gestureDelta=Vector2.zero;
+                        gestureUsed=false;
+                        gestureAttack=owner==Possession.Player;
+                        touchShootPressed=gestureAttack;
                     }
                     for (int aim = 0; aim < 9; aim++)
                         if (layout.Aim(aim).Contains(pos))
@@ -254,9 +300,29 @@ namespace MotionKeeper3D
                     if (layout.Plus.Contains(pos)) AdjustZoom(10);
                 }
                 if (finger.fingerId != touchShootFinger) continue;
-                if (finger.phase == TouchPhase.Canceled) charging = false;
-                else if (finger.phase == TouchPhase.Ended) touchShootReleased = true;
-                else shotActive = true;
+                if (finger.phase==TouchPhase.Canceled) { charging=false; continue; }
+                bool released=finger.phase==TouchPhase.Ended;
+                shotActive=!released;
+                gestureDelta=pos-gestureStart;
+                float length=gestureDelta.magnitude;
+                if(gestureAttack)
+                {
+                    if(length>=18)
+                    {
+                        int zone=GestureZone(gestureDelta);
+                        aimCol=zone%3;
+                        aimRow=zone/3;
+                        gesturePower=Mathf.Clamp01(length/145f);
+                    }
+                    touchShootReleased=released;
+                }
+                else if(!gestureUsed && (length>=40 || released))
+                {
+                    // A flick commits before lift-off. A tap uses the current save hint.
+                    touchSave=length>=18 ? GestureZone(gestureDelta) : saveZone;
+                    if(touchSave<0) touchSave=4;
+                    gestureUsed=true;
+                }
             }
             if (!shotActive)
             {
@@ -303,7 +369,7 @@ namespace MotionKeeper3D
             joystick.Draw(layout.Stick,lime);
             DrawSaveHint(layout.width,layout.height,lime,ink);
 
-            float power = charging ? charge : kicking ? kickPower : 0;
+            float power = charging ? Mathf.Max(charge,gesturePower) : kicking ? kickPower : 0;
             Vector2 shot = layout.Shot;
             bool attack = owner==Possession.Player;
             TouchLayout.Disc(shot,TouchLayout.ShotRadius,lime);
@@ -311,8 +377,14 @@ namespace MotionKeeper3D
             GUI.color = charging ? ink : Color.white;
             GUI.Label(new Rect(shot.x-78,shot.y-45,156,90), charging ? "SUELTA\n"+Mathf.RoundToInt(power*100)+"%" :
                 diveAge>0 ? (attack ? "BALÓN SEGURO" : "ESTIRADA") :
-                attack ? "MANTÉN\nY SUELTA" : "ESTÍRATE",mobileText);
+                attack ? "DESLIZA\nY SUELTA" : "DESLIZA\nPARA ATAJAR",mobileText);
             GUI.color = Color.white;
+            if(touchShootFinger>=0 && gestureDelta.magnitude>=18)
+            {
+                Vector2 tip=shot+gestureDelta.normalized*73;
+                TouchLayout.Disc(tip,15,ink);
+                TouchLayout.Disc(tip,10,lime);
+            }
             if (charging || kicking)
             {
                 Rect bar = new Rect(shot.x-86,shot.y-107,172,10);
@@ -359,16 +431,31 @@ namespace MotionKeeper3D
                 for (int i=0;i<9;i++) if (Input.GetKeyDown(aimKeys[i])) { aimCol=i%3; aimRow=i/3; }
                 if (Input.GetKeyDown(KeyCode.Space) || touchShootPressed) { charging=true; charge=0; }
                 if (charging) charge=Mathf.Clamp01(charge+Time.deltaTime/.85f);
-                if (charging && (Input.GetKeyUp(KeyCode.Space) || touchShootReleased)) QueueKick(Mathf.Max(.18f,charge));
+                if (charging && (Input.GetKeyUp(KeyCode.Space) || touchShootReleased)) QueueKick(Mathf.Max(gesturePower,Mathf.Max(.18f,charge)));
             }
             else if (owner == Possession.Free && mode == Mode.Duel && diveAge <= 0 && !kicking)
             {
                 int zone=touchSave;
+                if(zone>=0)
+                {
+                    bufferedSave=-1;
+                    if(saveZone>=0 && zone%3==saveZone%3 && saveETA>.44f && saveETA<.80f)
+                    {
+                        bufferedSave=zone;
+                        bufferUntil=Time.time+.4f;
+                        zone=-1;
+                    }
+                }
+                if(bufferedSave>=0)
+                {
+                    if(saveZone<0 || Time.time>bufferUntil) bufferedSave=-1;
+                    else if(saveETA<=.44f) { zone=bufferedSave; bufferedSave=-1; }
+                }
                 for (int i=0;i<9;i++)
                     if (i!=4 && Input.GetKeyDown(aimKeys[i])) zone=i;
-                if(zone==4) grabUntil=Time.time+.4f;
+                if(zone==4) grabUntil=Time.time+.57f;
                 else if(zone>=0) StartDive(zone%3-1,1-zone/3);
-                else if (Input.GetKeyDown(KeyCode.Space) || touchShootPressed) StartDive(moveInput.x < -.1f?-1:moveInput.x>.1f?1:0,1-aimRow);
+                else if (Input.GetKeyDown(KeyCode.Space)) StartDive(moveInput.x < -.1f?-1:moveInput.x>.1f?1:0,1-aimRow);
             }
             UpdateCamera(false);
         }
@@ -388,7 +475,7 @@ namespace MotionKeeper3D
             float push=1;
             if(direction!=0 && saveZone>=0 && saveZone%3-1==direction)
                 push=Mathf.Clamp((saveOffset-1.8f)/1.55f,.08f,1f);
-            saveZone=-1;
+            saveZone=bufferedSave=-1;
             diveVector=new Vector3(direction*push,0,direction==0?.5f:.12f);
             diveAge=.001f; player.BeginDive(direction,height);
         }
@@ -411,7 +498,8 @@ namespace MotionKeeper3D
             if (owner==Possession.Goal)
             {
                 if(!animating) player.Move(Vector3.zero,dt,false,-1,false);
-                if (mode==Mode.Duel) rival.Move(Vector3.zero,dt,false,1,false);
+                if(rivalDiveAge>0) UpdateRival(dt);
+                else if(mode==Mode.Duel) rival.Move(Vector3.zero,dt,false,1,false);
                 if ((resetTimer-=dt)<=0)
                 {
                     if (mode==Mode.Duel && (us>=3||them>=3)) { finished=true; notice=us>=3?"VICTORIA":"DERROTA"; return; }
@@ -464,12 +552,7 @@ namespace MotionKeeper3D
             if (owner==Possession.Rival)
             {
                 ball.MovePosition(HeldPosition(rival));
-                if (holdAge>1.15f)
-                {
-                    float tx=player.Position.x>0?-2.7f:2.7f;
-                    Launch(new Vector3(rival.Grip.x,rival.Grip.y,Mathf.Max(.15f,rival.Grip.z)),new Vector3(tx,.65f,-HalfLength),holdAge>1.5f?2:0,.65f);
-                    catchCooldown=.32f;
-                }
+                if(rivalDiveAge<=0 && holdAge>rivalRelease) RivalShot();
                 return;
             }
             if (owner!=Possession.Free) return;
@@ -490,7 +573,7 @@ namespace MotionKeeper3D
                     else Deflect(player,true);
                     return;
                 }
-                if (mode==Mode.Duel && rival.TryReach(p,speed,true,false,out grab))
+                if (mode==Mode.Duel && rival.TryReach(p,speed,true,rivalDiveAge>0,out grab))
                 {
                     if (grab) SetOwner(Possession.Rival,true); else Deflect(rival,false);
                     return;
@@ -509,17 +592,71 @@ namespace MotionKeeper3D
             }
         }
 
+        float rivalDiveAge, rivalRelease, rivalPower, rivalReadDelay, rivalError;
+        int rivalStyle;
+        Vector3 rivalDiveVector;
+
+        void RivalShot()
+        {
+            // Lead a moving keeper slightly, and chip over one who has come out.
+            float projected=player.Position.x+player.Velocity.x*.23f;
+            float side=Mathf.Abs(projected)<.35f ? (Random.value<.5f?-1:1) : -Mathf.Sign(projected);
+            bool chip=player.Position.z>-6 && rival.Position.z>3;
+            int style=chip ? 2 : rivalStyle;
+            float x=side*Random.Range(2.15f,3.05f);
+            float y=chip ? 1.55f : style==3 ? .25f : Random.Range(.55f,1.95f);
+            Vector3 from=rival.Grip;
+            from.z=Mathf.Max(.15f,from.z);
+            Launch(from,new Vector3(x,y,-HalfLength),style,chip ? .88f : rivalPower);
+            catchCooldown=.32f;
+        }
+
         void UpdateRival(float dt)
         {
-            Vector3 target=rival.Position;
-            if (owner==Possession.Rival)
-                target=new Vector3(Mathf.Clamp(player.Position.x*.5f,-2.5f,2.5f),0,2.4f);
-            else if (owner==Possession.Free && ball.position.z>0)
-                target=new Vector3(Mathf.Clamp(ball.position.x,-4,4),0,Mathf.Clamp(ball.position.z,.55f,HalfLength-.5f));
-            else target=new Vector3(Mathf.Clamp(player.Position.x*.36f,-2.2f,2.2f),0,HalfLength-1.25f);
-            Vector3 input=Vector3.ClampMagnitude((target-rival.Position)*1.5f,1);
-            rival.Move(input,dt,owner==Possession.Rival,1,BallInFront(rival,1));
-            if(owner==Possession.Rival) rival.FaceField(true);
+            bool holding=owner==Possession.Rival;
+            if(rivalDiveAge>0)
+            {
+                rivalDiveAge+=dt;
+                rival.Dive(rivalDiveVector,rivalDiveAge,dt,holding,holdAge,true);
+                if(rivalDiveAge>=KeeperRig.DiveDuration)
+                {
+                    rival.EndDive();
+                    rivalDiveAge=0;
+                    if(holding) { holdAge=0; catchOffset=Vector3.zero; }
+                }
+                return;
+            }
+            Vector3 p=rival.Position;
+            Vector3 target=new Vector3(Mathf.Clamp(ball.position.x*.4f,-2.3f,2.3f),0,HalfLength-1.45f);
+            if(holding)
+                target=new Vector3(Mathf.Clamp(-player.Position.x*.4f,-2,2),0,3.2f);
+            else if(owner==Possession.Free && holdAge>=rivalReadDelay)
+            {
+                if(PredictCrossing(p.z-.25f,1,out Vector3 hit,out float eta))
+                {
+                    float dx=hit.x+rivalError-p.x;
+                    float gap=Mathf.Abs(dx);
+                    target=new Vector3(Mathf.Clamp(hit.x+rivalError,-3.8f,3.8f),0,p.z);
+                    if(eta<.45f && eta>.13f && gap<3.65f && hit.y<2.8f)
+                    {
+                        int height=hit.y>1.4f ? 1 : hit.y<.72f ? -1 : 0;
+                        int dir=gap>.95f ? (int)Mathf.Sign(dx) : 0;
+                        if(dir!=0 || height!=0)
+                        {
+                            float push=Mathf.Clamp((gap-1.8f)/1.55f,.08f,1);
+                            rivalDiveVector=new Vector3(dir*push,0,dir==0?-.5f:-.12f);
+                            rival.BeginDive(-dir,height);
+                            rivalDiveAge=.001f;
+                            return;
+                        }
+                    }
+                }
+                else if(ball.position.z>0 && (ball.linearVelocity.sqrMagnitude<36 || ball.position.z>p.z))
+                    target=new Vector3(ball.position.x,0,Mathf.Clamp(ball.position.z,.55f,HalfLength-.4f));
+            }
+            Vector3 input=Vector3.ClampMagnitude((target-p)*2,1);
+            rival.Move(input,dt,holding,1,BallInFront(rival,1));
+            rival.FaceField(true);
         }
 
         bool BallInFront(KeeperRig keeper,int side)
@@ -533,7 +670,7 @@ namespace MotionKeeper3D
             Vector3 cross=Vector3.Lerp(before,now,t);
             return Mathf.Abs(cross.x)<GoalHalf-.11f && cross.y>.02f && cross.y<GoalHeight-.11f;
         }
-        void Score(string msg) { owner=Possession.Goal; notice=msg; resetTimer=diveAge>0 ? Mathf.Max(1.15f,KeeperRig.DiveDuration-diveAge) : 1.15f; }
+        void Score(string msg) { owner=Possession.Goal; notice=msg; resetTimer=Mathf.Max(1.15f,KeeperRig.DiveDuration-Mathf.Max(diveAge,rivalDiveAge)); }
 
         void Deflect(KeeperRig keeper,bool ours)
         {
@@ -560,7 +697,10 @@ namespace MotionKeeper3D
             if(style==3)
             {
                 Vector2 ground=new Vector2(delta.x,delta.z).normalized;
-                ball.linearVelocity=new Vector3(ground.x*pace,.55f+power*.35f,ground.y*pace);
+                // Keep driven kicks low by default, but honor an explicit high target.
+                float rise=target.y>1.6f ? (target.y-from.y+4.905f*flight*flight)/flight :
+                    target.y<.5f ? .25f : .55f+power*.35f;
+                ball.linearVelocity=new Vector3(ground.x*pace,rise,ground.y*pace);
             }
             else ball.linearVelocity=new Vector3(delta.x/flight,(delta.y+.5f*9.81f*flight*flight)/flight,delta.z/flight);
             ball.GetComponent<SphereCollider>().material.bounciness=style==3?.22f:.59f;
