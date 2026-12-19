@@ -17,6 +17,7 @@ namespace MotionKeeper3D
         private bool stepping, stepLeft, diving;
         private int diveSide, recoveryStyle;
         private float diveElevation;
+        private Vector3 diveLeftHand,diveRightHand;
         private Vector3 grip;
         public Vector3 Position => transform.position;
         public Vector3 Grip => transform.TransformPoint(grip);
@@ -268,25 +269,103 @@ namespace MotionKeeper3D
             return style==3?visual.TransformPoint(point):transform.TransformPoint(point);
         }
         public void FinishKick(int style){kickBlend=1;recoveryStyle=style;}
-        public void BeginDive(int side,int height){diving=true;diveSide=side;diveElevation=height;velocity=Vector3.zero;}
-        public void Dive(Vector3 dir,float height,float age,float dt,int side)
+        public const float DiveDuration=1.36f;
+
+        public void BeginDive(int side,int height)
         {
-            float fly=Mathf.Sin(Mathf.PI*Mathf.Clamp01(age/.65f)),recover=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.56f,.95f,age));
-            Vector3 p=Position+dir*Mathf.Lerp(4.4f,0,Mathf.Clamp01(age/.60f))*dt;
-            p.x=Mathf.Clamp(p.x,-4.13f,4.13f);p.z=Mathf.Clamp(p.z,-12.62f,-.55f);transform.position=p;
-            transform.rotation=Quaternion.identity;yaw=0;
-            visual.localPosition=Vector3.up*fly*(height>0?.63f:height<0?.12f:.34f);
-            visual.localRotation=Quaternion.Euler(0,0,-diveSide*80*(1-recover)*Mathf.SmoothStep(0,1,Mathf.Clamp01(age/.22f)));
-            float y=.90f;hips.localPosition=new Vector3(0,y,0);chest.localPosition=new Vector3(0,y+.34f,0);head.localPosition=new Vector3(0,y+.72f,0);
-            Leg(-1,new Vector3(-.18f,.13f,-.14f),y,lUpper,lLower,lBoot);Leg(1,new Vector3(.20f,.16f,.10f),y,rUpper,rLower,rBoot);
-            Arms(new Vector3(-.12f,y+.91f,.10f),new Vector3(.12f,y+.91f,.10f),y);
+            diving=true;
+            diveSide=side;
+            diveElevation=height;
+            velocity=Vector3.zero;
+            stepping=false;
+            held=backpedalBlend=kickBlend=0;
+            diveLeftHand=lHand.localPosition;
+            diveRightHand=rHand.localPosition;
         }
-        public void EndDive(){if(!diving)return;diving=false;leftFoot=Position+transform.right*-.14f;rightFoot=Position+transform.right*.14f;leftFoot.y=rightFoot.y=.065f;stepping=false;visual.localRotation=Quaternion.identity;visual.localPosition=Vector3.zero;}
+
+        static float Phase(float age,float start,float end)
+        {
+            return Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,age));
+        }
+
+        public void Dive(Vector3 dir,float age,float dt,bool holding,float holdAge)
+        {
+            // Push off, glide on the landing side, then tuck a knee under the hips.
+            float push=Phase(age,0,.10f);
+            float extend=Phase(age,.04f,.31f);
+            float land=Phase(age,.41f,.66f);
+            float kneel=Phase(age,.76f,1.10f);
+            float stand=Phase(age,1.04f,DiveDuration);
+            float side=Mathf.Abs(diveSide);
+            float speed=5.2f*push*(1-Phase(age,.13f,.63f))+.65f*land*(1-kneel);
+            Vector3 p=Position+dir*speed*dt;
+            p.x=Mathf.Clamp(p.x,-4.13f,4.13f);
+            p.z=Mathf.Clamp(p.z,-12.62f,-.55f);
+            transform.position=p;
+            yaw=Mathf.MoveTowardsAngle(yaw,0,dt*720);
+            transform.rotation=Quaternion.Euler(0,yaw,0);
+
+            float arc=Mathf.Clamp01((age-.055f)/.61f);
+            float flight=4*arc*(1-arc);
+            float lift=side>0 ? (diveElevation>0?1.15f:diveElevation<0?.08f:.53f)
+                              : (diveElevation>0?.46f:0);
+            float roll=diveSide*extend*(Mathf.Lerp(diveElevation>0?69:83,86,land)*(1-kneel)+14*kneel*(1-stand));
+            float lean=12*push*(1-extend)+18*kneel*(1-stand);
+            float hipY=.895f-.14f*push*(1-extend)-.34f*kneel*(1-stand);
+            if(side==0) hipY-= (diveElevation<0?.43f:.16f)*extend*(1-kneel);
+            visual.localRotation=Quaternion.Euler(lean,0,-roll);
+            float floor=.23f*Mathf.Sin(Mathf.Abs(roll)*Mathf.Deg2Rad);
+            visual.localPosition=Vector3.up*(floor+lift*flight);
+            hips.localPosition=new Vector3(0,hipY,0);
+            chest.localPosition=new Vector3(0,hipY+.34f,0);
+            head.localPosition=new Vector3(0,hipY+.72f,0);
+
+            Vector3 Ankle(int leg)
+            {
+                float tuck=leg==diveSide ? .24f : .09f;
+                Vector3 planted=new Vector3(leg*.14f,.065f,0);
+                Vector3 trailing=new Vector3(leg*.14f,.08f+tuck,-tuck);
+                Vector3 foot=Vector3.Lerp(planted,trailing,side*extend*(1-kneel));
+                foot.z+=(leg==diveSide?-.31f:.19f)*kneel*(1-stand);
+                return foot;
+            }
+            Leg(-1,Ankle(-1),hipY,lUpper,lLower,lBoot);
+            Leg(1,Ankle(1),hipY,rUpper,rLower,rBoot);
+
+            // Close both gloves around the ball, then draw it into the chest.
+            float gather=holding ? Phase(holdAge,0,.28f) : 0;
+            float reach=Phase(age,0,.21f);
+            float height=side>0 || diveElevation>0 ? .99f : diveElevation<0 ? -.15f : .36f;
+            Vector3 Hand(int arm,Vector3 start)
+            {
+                Vector3 stretched=new Vector3(arm*.115f,hipY+height,.23f);
+                Vector3 protect=new Vector3(arm*.105f,hipY+.35f,.29f);
+                Vector3 rest=new Vector3(arm*.27f,hipY+.17f,.20f);
+                Vector3 carry=new Vector3(arm*.105f,hipY+.25f,.30f);
+                Vector3 hand=Vector3.Lerp(start,stretched,reach);
+                hand=Vector3.Lerp(hand,rest,Phase(age,.55f,1.08f));
+                return Vector3.Lerp(hand,Vector3.Lerp(protect,carry,stand),gather);
+            }
+            Arms(Hand(-1,diveLeftHand),Hand(1,diveRightHand),hipY);
+            Vector3 center=(lHand.localPosition+rHand.localPosition)*.5f+Vector3.forward*.025f;
+            grip=transform.InverseTransformPoint(visual.TransformPoint(center));
+        }
+
+        public void EndDive()
+        {
+            if(!diving)return;
+            diving=false;
+            leftFoot=Position-transform.right*.14f;
+            rightFoot=Position+transform.right*.14f;
+            leftFoot.y=rightFoot.y=.065f;
+            visual.localRotation=Quaternion.identity;
+            visual.localPosition=Vector3.zero;
+        }
         public bool TryReach(Vector3 p,float speed,bool grabCommand,bool inDive,out bool grab)
         {
             grab=false;
             Vector3 local=transform.InverseTransformPoint(p);
-            if(p.y<.50f&&speed<5.8f&&Mathf.Abs(local.z)<.66f&&Mathf.Abs(local.x)<.63f){grab=true;return true;}
+            if(!inDive&&p.y<.50f&&speed<5.8f&&Mathf.Abs(local.z)<.66f&&Mathf.Abs(local.x)<.63f){grab=true;return true;}
             float gloveDistance=Mathf.Min(Vector3.Distance(p,lHand.position),Vector3.Distance(p,rHand.position));
             if(gloveDistance<.28f){grab=(grabCommand||inDive)&&speed<22f;return true;}
             if(Vector3.Distance(p,chest.position)<.34f){grab=grabCommand&&speed<12f;return true;}

@@ -29,6 +29,8 @@ En GK vs GK, el aviso inferior estima por dónde llegará el disparo según la p
 ### Controles táctiles (navegador móvil)
 
 - Gira el teléfono a horizontal para tener más espacio de juego.
+- Desliza un dedo hacia arriba o abajo en el centro de la cancha para elevar o bajar la cámara. El indicador muestra el ajuste respecto al ángulo original. El gesto funciona en las tres vistas y conserva el zoom.
+- Si atrapas el balón durante una estirada, espera a que el portero lo asegure y se incorpore antes de cargar el despeje.
 - Arrastra el joystick inferior izquierdo para moverte. Cuanto más lo alejes del centro, más rápido correrás. Puedes cargar el tiro con el otro pulgar.
 - Toca la cuadrícula **APUNTA** y el tipo de golpeo. Mantén **MANTÉN Y SUELTA** para cargar el despeje; levanta el dedo para golpear.
 - Sin balón, el botón **ESTÍRATE** ejecuta una estirada en la dirección del movimiento.
