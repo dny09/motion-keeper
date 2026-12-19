@@ -24,33 +24,49 @@ jobs:
             const canvas=page.locator('#unity-canvas')
             await page.waitForTimeout(12000)
             const client=await page.context().newCDPSession(page)
-            async function drag(a,b){
-              const box=await canvas.boundingBox()
-              for(let n=0;n<=8;n++){
-                await client.send('Input.dispatchTouchEvent',{type:n?'touchMove':'touchStart',touchPoints:[{x:box.x+.5*box.width,y:box.y+box.height*(a+(b-a)*n/8),id:1}]})
-                await page.waitForTimeout(115)
-              }
-              await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+            const box=await canvas.boundingBox()
+            const scale=Math.min(box.width/1000,box.height/600)
+            const w=box.width/scale,h=box.height/scale
+            async function send(type,x,y,delay=260){
+              const touchPoints=x==null?[]:[{x:box.x+x*scale,y:box.y+y*scale,id:1}]
+              await client.send('Input.dispatchTouchEvent',{type,touchPoints})
+              await page.waitForTimeout(delay)
             }
-            async function turf(){
-              await page.waitForTimeout(2800)
-              const {data,width,height}=PNG.sync.read(await canvas.screenshot())
-              let green=0
-              for(let y=0;y<height;y++)for(let x=Math.floor(width*.36);x<width*.64;x++){
-                let j=(y*width+x)*4
-                if(data[j+1]>data[j]*1.25&&data[j+1]>data[j+2]*1.1&&data[j+1]>35)green++
+            async function zone(){
+              const {width,data}=PNG.sync.read(await canvas.screenshot())
+              let scores=[]
+              for(let i=0;i<9;i++){
+                let count=0
+                for(let x=-15;x<=15;x++)for(let y=-15;y<=15;y++){
+                  const j=4*(Math.round((140+56*Math.floor(i/3)+y)*scale)*width+Math.round((48+60*(i%3)+x)*scale))
+                  if(data[j]>115&&data[j+1]>175&&data[j+2]<150)count++
+                }
+                scores.push(count)
               }
-              return green
+              return Math.max(...scores)>50?scores.indexOf(Math.max(...scores)):-1
             }
-            await drag(.5,.5)
-            const before=await turf()
-            await drag(.73,.27)
-            const raised=await turf()
-            const settled=await turf()
-            await drag(.27,.73)
-            const restored=await turf()
-            note(JSON.stringify({before,raised,settled,restored}))
-            if(!before || Math.abs(raised-before)<2000 || Math.abs(settled-raised)>2000 || Math.abs(restored-before)>4000)throw Error('Camera drag did not round-trip')
+            await send('touchStart',500,300)
+            await send('touchEnd')
+            for(const [x,y] of [[w-121,h-119],[w*.67,h*.46]]){
+              await send('touchStart',x,y)
+              let result=[]
+              for(const i of [0,1,2,3,5,6,7,8]){
+                await send('touchMove',x+70*(i%3-1),y+70*(Math.floor(i/3)-1),460)
+                result.push(await zone())
+              }
+              note(JSON.stringify({x,y,result}))
+              await send('touchCancel')
+              if(result.join()!= '0,1,2,3,5,6,7,8')throw Error('Wrong aim direction')
+            }
+            await send('touchStart',211,40)
+            await send('touchEnd')
+            await send('touchStart',w-121,h-119)
+            await send('touchMove',w-200,h-119)
+            await send('touchEnd',null,null,700)
+            await send('touchStart',w-121,h-119,90)
+            await send('touchMove',w-55,h-180,100)
+            await send('touchEnd',null,null,5000)
+            if([...logs].some(s=>/Exception:|RuntimeError:/.test(s)))throw Error('Unity exception')
             await browser.close()
           })().catch(e=>{console.log('::error::'+e.message);process.exit(1)})
           JS
