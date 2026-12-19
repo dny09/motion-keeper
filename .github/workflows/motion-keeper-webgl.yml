@@ -39,7 +39,8 @@ jobs:
                 let count=0
                 for(let x=-15;x<=15;x++)for(let y=-15;y<=15;y++){
                   const j=4*(Math.round((140+56*Math.floor(i/3)+y)*scale)*width+Math.round((48+60*(i%3)+x)*scale))
-                  if(data[j]>115&&data[j+1]>175&&data[j+2]<150)count++
+                  if(data[j]>115&&data[j+1]>175&&data[j+1]-data[j+2]>25)count++
+                  if(x===10&&y===0&&i===0)note('sample '+data.slice(j,j+3).join(','))
                 }
                 scores.push(count)
               }
@@ -56,7 +57,7 @@ jobs:
               }
               note(JSON.stringify({x,y,result}))
               await send('touchCancel')
-              if(result.join()!= '0,1,2,3,5,6,7,8')throw Error('Wrong aim direction')
+              if(result.join()!= '0,1,2,3,5,6,7,8')process.exitCode=1
             }
             await send('touchStart',211,40)
             await send('touchEnd')
