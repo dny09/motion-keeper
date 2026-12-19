@@ -75,8 +75,10 @@ namespace MotionKeeper3D
                 Vector3 p=new Vector3(Mathf.Sin(a)*1.1f,.015f,Mathf.Cos(a)*1.1f),q=new Vector3(Mathf.Sin(b)*1.1f,.015f,Mathf.Cos(b)*1.1f);
                 GameObject line=Box("Circle", (p+q)*.5f,new Vector3(.04f,.01f,Vector3.Distance(p,q)),white,false);line.transform.rotation=Quaternion.LookRotation(q-p);
             }
-            Stadium();
-            RenderSettings.skybox=new Material(Resources.Load<Shader>("StreetNight"));
+        }
+
+        public static void CreateNightScene()
+        {
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight=new Color(.31f,.37f,.55f);
             Light moon=new GameObject("Moonlight").AddComponent<Light>();
@@ -85,6 +87,8 @@ namespace MotionKeeper3D
             moon.intensity=.82f;
             moon.shadows=LightShadows.Soft;
             moon.transform.rotation=Quaternion.Euler(48,-28,0);
+            Stadium();
+            RenderSettings.skybox=new Material(Resources.Load<Shader>("StreetNight"));
         }
 
         static void Stadium()
@@ -97,16 +101,22 @@ namespace MotionKeeper3D
                 material.SetFloat("_Style",style);
                 return material;
             }
+            // Decorative panels share one mesh. They never need a physics collider,
+            // which can be stripped from WebGL builds using CreatePrimitive(Quad).
+            Mesh quad=new Mesh { name="Street panel" };
+            quad.vertices=new[] {
+                new Vector3(-.5f,-.5f,0),new Vector3(.5f,-.5f,0),
+                new Vector3(-.5f,.5f,0),new Vector3(.5f,.5f,0)
+            };
+            quad.uv=new[] { Vector2.zero,Vector2.right,Vector2.up,Vector2.one };
+            quad.triangles=new[] { 0,2,1,1,2,3 };
             void Panel(string name,Vector3 point,Vector2 size,Quaternion rotation,Material material)
             {
-                GameObject panel=GameObject.CreatePrimitive(PrimitiveType.Quad);
-                Collider collider=panel.GetComponent<Collider>();
-                collider.enabled=false;
-                Object.Destroy(collider);
-                panel.name=name;
+                GameObject panel=new GameObject(name);
+                panel.AddComponent<MeshFilter>().sharedMesh=quad;
                 panel.transform.SetPositionAndRotation(point,rotation);
                 panel.transform.localScale=new Vector3(size.x,size.y,1);
-                Renderer renderer=panel.GetComponent<Renderer>();
+                Renderer renderer=panel.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial=material;
                 renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             }

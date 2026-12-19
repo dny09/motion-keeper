@@ -60,9 +60,12 @@ namespace MotionKeeper3D
             matchCamera.nearClipPlane = .05f;
             matchCamera.farClipPlane = 100f;
             matchCamera.backgroundColor = new Color(.055f,.105f,.17f);
-            matchCamera.clearFlags = CameraClearFlags.Skybox;
+            matchCamera.clearFlags = CameraClearFlags.SolidColor;
             ResetMatch(Mode.Practice);
             UpdateCamera(true);
+            // Optional scenery must not prevent the match and camera from starting.
+            PitchBuilder.CreateNightScene();
+            matchCamera.clearFlags = CameraClearFlags.Skybox;
         }
 
         void ResetMatch(Mode next)
