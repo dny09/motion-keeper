@@ -14,6 +14,7 @@ namespace MotionKeeper3D
         private Possession owner;
         private KeeperRig player, rival;
         private Rigidbody ball;
+        private TrailRenderer ballTrail;
         private Camera matchCamera;
         private int technique, aimCol = 1, aimRow = 1, us, them, attempts, zoomPercent = 100;
         private float charge, holdAge, releaseTimer, resetTimer, diveAge, catchCooldown, recoveryTimer;
@@ -43,6 +44,16 @@ namespace MotionKeeper3D
             player = KeeperRig.Create("Portero", new Color(.98f,.38f,.08f), new Color(.10f,.14f,.20f));
             rival = KeeperRig.Create("Rival", new Color(.16f,.57f,.91f), new Color(.10f,.16f,.26f));
             ball = PitchBuilder.CreateBall();
+            ballTrail = ball.gameObject.AddComponent<TrailRenderer>();
+            ballTrail.sharedMaterial = new Material(Resources.Load<Shader>("BallTrail"));
+            ballTrail.emitting = false;
+            ballTrail.time = .22f;
+            ballTrail.minVertexDistance = .045f;
+            ballTrail.startWidth = .26f;
+            ballTrail.endWidth = .02f;
+            ballTrail.numCornerVertices = 3;
+            ballTrail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ballTrail.receiveShadows = false;
             matchCamera = new GameObject("Camara 3D").AddComponent<Camera>();
             matchCamera.tag = "MainCamera";
             matchCamera.fieldOfView = 68f;
@@ -75,6 +86,8 @@ namespace MotionKeeper3D
 
         void SetOwner(Possession next)
         {
+            ballTrail.emitting = false;
+            ballTrail.Clear();
             owner = next; holdAge = 0;
             bool held = next == Possession.Player || next == Possession.Rival;
             if (held)
@@ -187,6 +200,12 @@ namespace MotionKeeper3D
             }
             else if (lastSpeed>0) Tile(new Rect(shot.x-74,shot.y-142,148,40),Mathf.RoundToInt(lastSpeed)+" km/h");
             if (owner==Possession.Goal || finished) Tile(new Rect(mid-165,86,330,56),notice,true);
+        }
+
+        void LateUpdate()
+        {
+            // Stop adding points on slow rolls. Existing points fade out naturally.
+            ballTrail.emitting = owner==Possession.Free && ball.linearVelocity.sqrMagnitude>9f;
         }
 
         void Update()
@@ -350,7 +369,13 @@ namespace MotionKeeper3D
             if (mode==Mode.Practice && (holdAge>5.2f || (holdAge>1.7f && ball.linearVelocity.magnitude<.7f)))
                 RestartPossession(true);
             else if (p.y < -2 || Mathf.Abs(p.x)>HalfWidth+3 || Mathf.Abs(p.z)>HalfLength+4)
-            { ball.position=new Vector3(Mathf.Clamp(p.x,-4,4),.13f,Mathf.Clamp(p.z,-12,12)); ball.linearVelocity=Vector3.zero; previousBall=ball.position; }
+            {
+                ballTrail.emitting=false;
+                ballTrail.Clear();
+                ball.position=new Vector3(Mathf.Clamp(p.x,-4,4),.13f,Mathf.Clamp(p.z,-12,12));
+                ball.linearVelocity=Vector3.zero;
+                previousBall=ball.position;
+            }
         }
 
         void UpdateRival(float dt)
@@ -444,7 +469,7 @@ namespace MotionKeeper3D
 
         void AdjustZoom(int change)
         {
-            zoomPercent=Mathf.Clamp(zoomPercent+change,40,100);
+            zoomPercent=Mathf.Clamp(zoomPercent+change,40,200);
         }
 
         void FollowBall(bool snap)
@@ -453,13 +478,15 @@ namespace MotionKeeper3D
             Vector3 b = ball.position;
             Vector3 goal = new Vector3(0, 1.25f + Mathf.Clamp(b.y-1,0,5)*.14f,
                 Mathf.Clamp(b.z*.16f,-2f,2f));
+            float closeUp = Mathf.InverseLerp(100,200,zoomPercent);
+            goal = Vector3.Lerp(goal,new Vector3(0,Mathf.Max(1.25f,b.y),b.z),closeUp*.82f);
             if (snap)
             {
                 followFocus = goal;
                 followVelocity = Vector3.zero;
                 distanceVelocity = 0;
             }
-            else followFocus = Vector3.SmoothDamp(followFocus,goal,ref followVelocity,.30f);
+            else followFocus = Vector3.SmoothDamp(followFocus,goal,ref followVelocity,Mathf.Lerp(.30f,.16f,closeUp));
 
             Quaternion rotation = Quaternion.LookRotation(new Vector3(-24,-6.55f,0));
             Quaternion inverse = Quaternion.Inverse(rotation);
@@ -483,17 +510,22 @@ namespace MotionKeeper3D
                 Vector3 local = inverse*(point-followFocus);
                 return Mathf.Max(Mathf.Abs(local.x)/tanX,Mathf.Abs(local.y)/tanY)-local.z;
             }
-            float minimum = RequiredDistance(b)+.35f;
+            float ballMinimum = RequiredDistance(b)+.35f;
+            float minimum = ballMinimum;
+            // Measure the full-field reference from the wide view, even when
+            // following the ball closely, so panning does not undo manual zoom.
+            float panOffset = Mathf.Clamp(followFocus.z-Mathf.Clamp(followFocus.z,-2f,2f),-12f*closeUp,12f*closeUp);
             for (int side=-1;side<=1;side+=2)
                 for (int edge=-1;edge<=1;edge+=2)
                     for (int level=0;level<=1;level++)
                     {
-                        Vector3 corner = new Vector3(edge*HalfWidth,level*(GoalHeight+.1f),side*(HalfLength+1.45f));
+                        Vector3 corner = new Vector3(edge*HalfWidth,level*(GoalHeight+.1f),side*(HalfLength+1.45f)+panOffset);
                         minimum = Mathf.Max(minimum,RequiredDistance(corner));
                     }
             // Pull back immediately if necessary, ease back in after the play.
             float desired = (minimum+.4f)*100f/zoomPercent;
-            followDistance = snap ? desired : Mathf.Max(minimum,
+            float limit = Mathf.Max(ballMinimum,minimum*100f/Mathf.Max(100,zoomPercent));
+            followDistance = snap ? Mathf.Max(limit,desired) : Mathf.Max(limit,
                 Mathf.SmoothDamp(followDistance,desired,ref distanceVelocity,.38f));
             matchCamera.farClipPlane = Mathf.Max(100f,followDistance+30f);
             matchCamera.transform.SetPositionAndRotation(
@@ -529,6 +561,14 @@ namespace MotionKeeper3D
                 focus=new Vector3(p.x*.15f,1.2f,Mathf.Min(9,p.z+4f));
             }
             Vector3 target=focus+(baseTarget-focus)/(1.4f*zoomPercent/100f);
+            if (cameraView==CameraView.Behind && zoomPercent>100)
+            {
+                // Dolly toward the keeper instead of passing through him in a duel.
+                Vector3 anchor=p+Vector3.up*1.1f;
+                Vector3 wide=focus+(baseTarget-focus)/1.4f;
+                target=anchor+(wide-anchor)*(100f/zoomPercent);
+                focus=Vector3.Lerp(focus,anchor,(zoomPercent-100)/100f);
+            }
             float blend=1-Mathf.Exp(-Time.deltaTime*6);
             matchCamera.transform.position=snap?target:Vector3.Lerp(matchCamera.transform.position,target,blend);
             Quaternion facing=Quaternion.LookRotation(focus-matchCamera.transform.position,Vector3.up);
