@@ -60,7 +60,7 @@ namespace MotionKeeper3D
             matchCamera.nearClipPlane = .05f;
             matchCamera.farClipPlane = 100f;
             matchCamera.backgroundColor = new Color(.055f,.105f,.17f);
-            matchCamera.clearFlags = CameraClearFlags.SolidColor;
+            matchCamera.clearFlags = CameraClearFlags.Skybox;
             ResetMatch(Mode.Practice);
             UpdateCamera(true);
         }
@@ -86,6 +86,7 @@ namespace MotionKeeper3D
 
         void SetOwner(Possession next)
         {
+            saveZone=-1; grabUntil=0;
             ballTrail.emitting = false;
             ballTrail.Clear();
             owner = next; holdAge = 0;
@@ -107,9 +108,78 @@ namespace MotionKeeper3D
         readonly TouchJoystick joystick = new TouchJoystick();
         GUIStyle mobileText;
 
+        int saveZone = -1;
+        int touchSave = -1;
+        float grabUntil, saveETA, saveOffset;
+
+        // Predict the crossing at the defender, not the intended target at the goal.
+        int PredictSave()
+        {
+            if(mode!=Mode.Duel || owner!=Possession.Free || diveAge>0 || finished) return -1;
+            Vector3 p=ball.position, v=ball.linearVelocity;
+            float plane=player.Position.z+.25f;
+            if(v.z>=-1f || p.z<=plane) return -1;
+            float dt=Time.fixedDeltaTime;
+            float damping=1f-ball.linearDamping*dt;
+            Vector3 gravityStep=Physics.gravity*dt;
+            float threshold=Physics.bounceThreshold;
+            float bounce=ball.GetComponent<SphereCollider>().sharedMaterial.bounciness;
+            for(float t=0;t<1.6f;t+=dt)
+            {
+                Vector3 prev=p;
+                v=(v+gravityStep)*damping;
+                p+=v*dt;
+                if(p.y<.11f && v.y<0)
+                {
+                    p.y=.11f;
+                    v.y=v.y < -threshold ? -v.y*bounce : 0;
+                }
+                if(Mathf.Abs(p.x)>HalfWidth-.11f && p.y<.81f && p.x*v.x>0)
+                {
+                    p.x=Mathf.Sign(p.x)*(HalfWidth-.11f);
+                    v.x*=-bounce;
+                }
+                if(p.z>plane) continue;
+                Vector3 hit=Vector3.Lerp(prev,p,Mathf.InverseLerp(prev.z,p.z,plane));
+                float dx=hit.x-player.Position.x;
+                saveETA=t+dt*Mathf.InverseLerp(prev.z,p.z,plane);
+                saveOffset=Mathf.Abs(dx);
+                int column=dx<-.43f ? 0 : dx>.43f ? 2 : 1;
+                int row=hit.y>1.40f ? 0 : hit.y<.72f ? 2 : 1;
+                return row*3+column;
+            }
+            return -1;
+        }
+
+        void DrawSaveHint(float width,float height,Color lime,Color ink)
+        {
+            if(saveZone<0) return;
+            string side=saveZone%3==0 ? "IZQUIERDA" : saveZone%3==2 ? "DERECHA" : "CENTRO";
+            string level=saveZone<3 ? "ALTO" : saveZone<6 ? "MEDIO" : "BAJO";
+            string action=saveZone==4 ? "ATRAPA" : side+"  /  "+level;
+            bool ready=saveETA<=(saveZone==4 ? .36f : .46f);
+            string cue=ready ? "AHORA" : saveOffset>1.6f ? "MUÉVETE" : "PREPÁRATE";
+            string key=touchMode ? (ready ? "TOCA" : "ESPERA") : saveZone==4 ? "MANTÉN S" : "QWEASDZXC"[saveZone].ToString();
+            Rect box=new Rect(width*.5f-150,height-88,300,64);
+            TouchLayout.Round(box,ink,16);
+            for(int i=0;i<9;i++)
+                TouchLayout.Disc(new Vector2(box.x+17+i%3*16,box.y+16+i/3*16),
+                    i==saveZone?7:3,i==saveZone?lime:Color.gray);
+            GUI.Label(new Rect(box.x+55,box.y+6,156,26),action,selectedStyle);
+            GUI.color=ready ? lime : Color.white;
+            GUI.Label(new Rect(box.x+55,box.y+30,156,26),cue,selectedStyle);
+            GUI.color=Color.white;
+            Rect button=new Rect(box.x+211,box.y+9,80,46);
+            TouchLayout.Round(button,ready ? lime : new Color(.53f,.85f,.92f),11);
+            GUI.color=ink;
+            GUI.Label(button,key,selectedStyle);
+            GUI.color=Color.white;
+        }
+
         void ReadTouchControls()
         {
             var layout = new TouchLayout(Screen.safeArea);
+            touchSave=-1;
             joystick.Read(layout);
             touchMoveInput = joystick.Movement;
             touchShootPressed = touchShootReleased = false;
@@ -120,13 +190,19 @@ namespace MotionKeeper3D
                 Vector2 pos = layout.Position(finger);
                 if (finger.phase == TouchPhase.Began)
                 {
+                    if (saveZone>=0 && new Rect(layout.width*.5f-150,layout.height-88,300,64).Contains(pos))
+                        touchSave=saveZone;
                     if (touchShootFinger < 0 && Vector2.Distance(pos,layout.Shot) <= TouchLayout.ShotRadius)
                     {
                         touchShootFinger = finger.fingerId;
                         touchShootPressed = true;
                     }
                     for (int aim = 0; aim < 9; aim++)
-                        if (layout.Aim(aim).Contains(pos)) { aimCol = aim%3; aimRow = aim/3; }
+                        if (layout.Aim(aim).Contains(pos))
+                        {
+                            if(saveZone>=0) touchSave=aim;
+                            else { aimCol=aim%3; aimRow=aim/3; }
+                        }
                     for (int style = 0; style < 4; style++)
                         if (layout.Style(style).Contains(pos)) technique = style;
                     if (layout.Practice.Contains(pos)) ResetMatch(Mode.Practice);
@@ -170,17 +246,18 @@ namespace MotionKeeper3D
             Tile(layout.Plus,"+");
 
             Tile(new Rect(16,80,184,206),"");
-            GUI.Label(new Rect(16,81,184,30),"APUNTA",mobileText);
+            GUI.Label(new Rect(16,81,184,30),saveZone>=0?"ATAJA":"APUNTA",mobileText);
             for (int i=0;i<9;i++)
             {
                 Rect cell = layout.Aim(i);
-                bool selected = i==aimRow*3+aimCol;
+                bool selected = i==(saveZone>=0 ? saveZone : aimRow*3+aimCol);
                 TouchLayout.Round(new Rect(cell.x+2,cell.y+2,56,52),new Color(1,1,1,.13f),9);
                 TouchLayout.Disc(cell.center,selected ? 14 : 6,selected ? lime : Color.white);
                 if(selected) TouchLayout.Disc(cell.center,6,ink);
             }
             for (int i=0;i<4;i++) Tile(layout.Style(i),names[i],i==technique);
             joystick.Draw(layout.Stick,lime);
+            DrawSaveHint(layout.width,layout.height,lime,ink);
 
             float power = charging ? charge : kicking ? kickPower : 0;
             Vector2 shot = layout.Shot;
@@ -210,6 +287,7 @@ namespace MotionKeeper3D
 
         void Update()
         {
+            saveZone=PredictSave();
             if(Input.touchCount>0)touchMode=true;
             if (touchMode) ReadTouchControls();
             if (Input.GetKeyDown(KeyCode.F1)) ResetMatch(Mode.Practice);
@@ -240,9 +318,12 @@ namespace MotionKeeper3D
             }
             else if (owner == Possession.Free && mode == Mode.Duel && diveAge <= 0 && !kicking)
             {
+                int zone=touchSave;
                 for (int i=0;i<9;i++)
-                    if (i!=4 && Input.GetKeyDown(aimKeys[i])) StartDive(i%3-1,1-i/3);
-                if (Input.GetKeyDown(KeyCode.Space) || touchShootPressed) StartDive(moveInput.x < -.1f?-1:moveInput.x>.1f?1:0,1-aimRow);
+                    if (i!=4 && Input.GetKeyDown(aimKeys[i])) zone=i;
+                if(zone==4) grabUntil=Time.time+.4f;
+                else if(zone>=0) StartDive(zone%3-1,1-zone/3);
+                else if (Input.GetKeyDown(KeyCode.Space) || touchShootPressed) StartDive(moveInput.x < -.1f?-1:moveInput.x>.1f?1:0,1-aimRow);
             }
             UpdateCamera(false);
         }
@@ -353,7 +434,7 @@ namespace MotionKeeper3D
             if (catchCooldown<=0)
             {
                 float speed=ball.linearVelocity.magnitude;
-                if (player.TryReach(p,speed,Input.GetKey(KeyCode.S),diveAge>0,out bool grab))
+                if (player.TryReach(p,speed,Input.GetKey(KeyCode.S)||Time.time<grabUntil,diveAge>0,out bool grab))
                 {
                     if (grab) { SetOwner(Possession.Player); player.EndDive(); diveAge=0; }
                     else Deflect(player,true);
@@ -609,10 +690,11 @@ namespace MotionKeeper3D
             GUI.Label(new Rect(22,94,side-44,22),mode==Mode.Practice?"PRÁCTICA":"GK VS GK",smallStyle);
             GUI.Label(new Rect(18,116,side-36,42),mode==Mode.Practice?attempts.ToString():us+" : "+them,titleStyle);
             GUI.Label(new Rect(22,153,side-44,16),mode==Mode.Practice?"INTENTOS":"MARCADOR",smallStyle);
-            GUI.Label(new Rect(16,184,side-32,22),"PUNTERÍA",smallStyle);
+            DrawSaveHint(w,h,lime,ink);
+            GUI.Label(new Rect(16,184,side-32,22),saveZone>=0?"ATAJA":"PUNTERÍA",smallStyle);
             for(int i=0;i<9;i++)
             {
-                bool active=owner==Possession.Player && i==aimRow*3+aimCol;
+                bool active=saveZone>=0 ? i==saveZone : owner==Possession.Player && i==aimRow*3+aimCol;
                 Rect r=new Rect(16+i%3*44,212+i/3*44,40,40);
                 Panel(r,active?lime:card);
                 GUI.color=active?ink:Color.white;

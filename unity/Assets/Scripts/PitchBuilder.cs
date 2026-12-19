@@ -16,7 +16,7 @@ namespace MotionKeeper3D
                 {
                     if(renderer.transform.position.x<=0)continue;
                     string name=renderer.gameObject.name;
-                    if(name=="Side rebound"||name=="Side terrace"||name=="Side rail"||name=="Pitch advertising"||
+                    if(name=="Side rebound"||name=="Side terrace"||name=="Street fence"||name=="Side rail"||name=="Pitch advertising"||
                        name=="Floodlight mast"||name=="Floodlight housing"||name=="Floodlight panel")
                         nearSidelineMaterials.Add(renderer,renderer.sharedMaterial);
                 }
@@ -34,7 +34,8 @@ namespace MotionKeeper3D
             {
                 if(pair.Key==null)continue;
                 pair.Key.sharedMaterial=ghosted&&nearSidelineGhost!=null?nearSidelineGhost:pair.Value;
-                pair.Key.enabled=!ghosted||nearSidelineGhost!=null;
+                bool panel=pair.Key.name=="Street fence" || pair.Key.name=="Floodlight panel" || pair.Key.name=="Pitch advertising";
+                pair.Key.enabled=!ghosted || (!panel && nearSidelineGhost!=null);
             }
         }
 
@@ -75,39 +76,83 @@ namespace MotionKeeper3D
                 GameObject line=Box("Circle", (p+q)*.5f,new Vector3(.04f,.01f,Vector3.Distance(p,q)),white,false);line.transform.rotation=Quaternion.LookRotation(q-p);
             }
             Stadium();
-            GameObject sun=new GameObject("Floodlight");Light light=sun.AddComponent<Light>();light.type=LightType.Directional;light.intensity=1.15f;light.shadows=LightShadows.Soft;sun.transform.rotation=Quaternion.Euler(48,-28,0);
-            RenderSettings.ambientLight=new Color(.42f,.52f,.62f);
+            RenderSettings.skybox=new Material(Resources.Load<Shader>("StreetNight"));
+            RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight=new Color(.31f,.37f,.55f);
+            Light moon=new GameObject("Moonlight").AddComponent<Light>();
+            moon.type=LightType.Directional;
+            moon.color=new Color(.72f,.84f,1);
+            moon.intensity=.82f;
+            moon.shadows=LightShadows.Soft;
+            moon.transform.rotation=Quaternion.Euler(48,-28,0);
         }
+
         static void Stadium()
         {
-            Material baseMat=Mat(new Color(.035f,.09f,.14f)),stand=Mat(new Color(.075f,.17f,.21f)),seat=Mat(new Color(.10f,.24f,.28f));
-            Material rail=Mat(new Color(.23f,.43f,.46f)),glow=Mat(new Color(.87f,.96f,.66f)),banner=Mat(new Color(.36f,.77f,.58f));
-            Box("Stadium floor",new Vector3(0,-.27f,0),new Vector3(38,.16f,43),baseMat,false);
+            Shader detail=Resources.Load<Shader>("StreetDetail");
+            Material Finish(Color tint,int style)
+            {
+                Material material=new Material(detail);
+                material.color=tint;
+                material.SetFloat("_Style",style);
+                return material;
+            }
+            void Panel(string name,Vector3 point,Vector2 size,Quaternion rotation,Material material)
+            {
+                GameObject panel=GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Collider collider=panel.GetComponent<Collider>();
+                collider.enabled=false;
+                Object.Destroy(collider);
+                panel.name=name;
+                panel.transform.SetPositionAndRotation(point,rotation);
+                panel.transform.localScale=new Vector3(size.x,size.y,1);
+                Renderer renderer=panel.GetComponent<Renderer>();
+                renderer.sharedMaterial=material;
+                renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            Material asphalt=Mat(new Color(.04f,.07f,.13f));
+            Material steel=Mat(new Color(.18f,.25f,.34f));
+            Material concrete=Mat(new Color(.12f,.16f,.24f));
+            Material fence=Finish(new Color(.45f,.65f,.82f),0);
+            Material lamps=Finish(new Color(.43f,.82f,1),1);
+            Material cyan=Finish(new Color(.03f,.91f,.98f),2);
+            Material coral=Finish(new Color(1,.24f,.42f),2);
+            Box("Stadium floor",new Vector3(0,-.27f,0),new Vector3(38,.16f,43),asphalt,false);
             for(int side=-1;side<=1;side+=2)
             {
-                for(int tier=0;tier<4;tier++)
+                Quaternion wall=Quaternion.Euler(0,90*side,0);
+                Panel("Pitch advertising",new Vector3(side*4.49f,.36f,0),new Vector2(26,.68f),wall,side<0?cyan:coral);
+                Panel("Street fence",new Vector3(side*7,2.8f,0),new Vector2(32,4.4f),wall,fence);
+                Box("Side rail",new Vector3(side*7,5,0),new Vector3(.07f,.075f,32),steel,false);
+                for(int tier=0;tier<3;tier++)
+                    Box("Side terrace",new Vector3(side*(5.4f+tier*.64f),.15f+tier*.36f,0),
+                        new Vector3(.65f,.4f,32),tier==1?asphalt:concrete,false);
+
+                for(int end=-1;end<=1;end+=2)
                 {
-                    float x=side*(6.0f+tier*.85f),y=.2f+tier*.62f;
-                    Box("Side terrace",new Vector3(x,y,0),new Vector3(.9f,.55f,36),tier%2==0?stand:seat,false);
-                    Box("Side rail",new Vector3(x-side*.48f,y+.32f,0),new Vector3(.045f,.07f,36),rail,false);
-                }
-                Box("Pitch advertising",new Vector3(side*4.9f,.42f,0),new Vector3(.08f,.8f,25),banner,false);
-                for(int z=-12;z<=12;z+=8)
-                {
-                    float x=side*9.1f;
-                    Box("Floodlight mast",new Vector3(x,4.2f,z),new Vector3(.18f,8.4f,.18f),rail,false);
-                    Box("Floodlight housing",new Vector3(x-side*.15f,8.3f,z),new Vector3(1.6f,.6f,.32f),stand,false);
-                    for(int lamp=0;lamp<4;lamp++)Box("Floodlight panel",new Vector3(x-side*.22f+(lamp-1.5f)*.35f,8.32f,z-side*.19f),new Vector3(.25f,.34f,.04f),glow,false);
-                    GameObject source=new GameObject("Stadium lamp");source.transform.position=new Vector3(x,8.1f,z);
-                    Light flood=source.AddComponent<Light>();flood.type=LightType.Point;flood.color=new Color(.83f,.93f,1);flood.range=18;flood.intensity=1.8f;
+                    Vector3 top=new Vector3(side*6.9f,7.4f,end*8.6f);
+                    Vector3 direction=(new Vector3(-side*1.5f,0,end*5)-top).normalized;
+                    Quaternion angle=Quaternion.LookRotation(direction);
+                    Box("Floodlight mast",new Vector3(top.x,top.y*.5f,top.z),
+                        new Vector3(.14f,top.y,.14f),steel,false);
+                    Box("Floodlight housing",top,new Vector3(2.6f,.9f,.22f),asphalt,false).transform.rotation=angle;
+                    Panel("Floodlight panel",top+direction*.13f,new Vector2(4.8f,4.6f),angle,lamps);
+                    Light flood=new GameObject("Court spotlight").AddComponent<Light>();
+                    flood.transform.SetPositionAndRotation(top+direction*.2f,angle);
+                    flood.type=LightType.Spot;
+                    flood.color=end>0?new Color(.68f,.89f,1):new Color(1,.82f,.71f);
+                    flood.range=22;
+                    flood.spotAngle=82;
+                    flood.innerSpotAngle=48;
+                    flood.intensity=4.8f;
+                    flood.shadows=LightShadows.None;
                 }
             }
-            for(int tier=0;tier<5;tier++)
-            {
-                float z=17f+tier*.85f,y=.2f+tier*.62f;
-                Box("End terrace",new Vector3(0,y,z),new Vector3(25,.55f,.9f),tier%2==0?stand:seat,false);
-            }
-            Box("Stadium fascia",new Vector3(0,3.4f,21.1f),new Vector3(24,.45f,.16f),banner,false);
+            Box("End wall",new Vector3(0,.75f,16),new Vector3(14,1.5f,.2f),concrete,false);
+            Panel("End mural",new Vector3(0,.85f,15.88f),new Vector2(14,1.28f),Quaternion.identity,coral);
+            Panel("End fence",new Vector3(0,3.25f,16),new Vector2(14,3.5f),Quaternion.identity,fence);
+            Box("End rail",new Vector3(0,5,16),new Vector3(14,.075f,.07f),steel,false);
         }
 
         static GameObject GoalBox(int side,string name,Vector3 position,Vector3 scale,Material material,bool solid=true)
