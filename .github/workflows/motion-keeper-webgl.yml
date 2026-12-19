@@ -63,6 +63,17 @@ jobs:
           test -n "$(find "$root/Build" -type f -name '*.data' -size +0c -print -quit)"
           test -n "$(find "$root/Build" -type f -name '*.loader.js' -size +0c -print -quit)"
           du -sh "$root"
+      - name: Comprobar que la cancha aparece en Chrome
+        if: steps.license.outputs.ready == 'true'
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/webgl-test" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0 pngjs@7.0.0
+          python3 -m http.server 8134 --bind 127.0.0.1 --directory build/WebGL/MotionKeeper3D &
+          server=$!
+          trap 'kill "$server"' EXIT
+          NODE_PATH="$RUNNER_TEMP/webgl-test/node_modules" node .github/check-webgl.cjs http://127.0.0.1:8134/
       - name: Guardar WebGL descargable
         if: steps.license.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
