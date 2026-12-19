@@ -16,9 +16,9 @@ Primer prototipo nativo de Unity. Vive en `unity/` del mismo repositorio; el `in
 - 1: lateral controlado; 2: bote pronto; 3: frontal bombeado; 4: lateral tendido.
 - Mantén Espacio para cargar; suelta para despejar. Sin balón, Espacio realiza un lance.
 - F1: práctica de despejes; F2: GK vs GK contra CPU, primero a tres goles; R: reiniciar.
-- V o el botón **VISTA**: recorrer **Detrás → Lado: cancha → Lado: seguir**. La vista de cancha es fija y muestra el campo completo; la de seguimiento se mueve con el portero.
-- `−` / `+` (también teclado numérico) o los botones **ZOOM**: alejar y acercar la cámara en pasos de 10 %, entre 60 % y 140 %.
-- GK vs GK abre la cámara trasera para mostrar ambas porterías y al portero rival. **Lado: cancha** ofrece la vista lateral completa en ambos modos. Al cambiar de modo, el zoom vuelve a 100 %; al entrar a la panorámica, un zoom superior a 100 % baja a 100 % para encuadrar la cancha.
+- V o el botón **VISTA**: recorrer **Detrás → Lado: cancha → Lado: seguir**. La vista de cancha es fija. La de seguimiento se desplaza suavemente hacia el balón y ajusta la distancia para mantener ambas porterías y el campo en pantalla.
+- `−` / `+` (también teclado numérico) o los botones **ZOOM**: alejar y acercar la cámara en pasos de 10 %, entre 40 % y 100 %. En las cámaras manuales el 100 % equivale al antiguo 140 %. En **Lado: seguir**, el 100 % es el encuadre más cercano que conserva toda la cancha.
+- Al cambiar de modo, el zoom vuelve a 100 %. Para ver toda la cancha en Práctica o GK vs GK, selecciona **Lado: seguir**.
 - En la cámara lateral, las flechas se orientan con la pantalla: izquierda/derecha desplazan al portero horizontalmente y arriba/abajo lo alejan o acercan a la cámara.
 
 ### Controles táctiles (navegador móvil)

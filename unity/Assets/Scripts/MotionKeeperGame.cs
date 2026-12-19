@@ -25,6 +25,8 @@ namespace MotionKeeper3D
         private Vector3 touchMoveInput;
         private bool touchMode, touchShootPressed, touchShootReleased;
         private CameraView cameraView;
+        private Vector3 followFocus, followVelocity;
+        private float followDistance, distanceVelocity;
         private int touchShootFinger = -1;
         private string notice = "";
         private GUIStyle titleStyle, labelStyle, smallStyle, selectedStyle;
@@ -414,7 +416,7 @@ namespace MotionKeeper3D
         void ToggleCamera()
         {
             cameraView=(CameraView)(((int)cameraView+1)%3);
-            if(cameraView==CameraView.SideField)zoomPercent=Mathf.Min(zoomPercent,100);
+            if(cameraView==CameraView.SideFollow) followDistance=0;
             PitchBuilder.SetNearSidelineGhosted(cameraView!=CameraView.Behind);
         }
 
@@ -442,23 +444,79 @@ namespace MotionKeeper3D
 
         void AdjustZoom(int change)
         {
-            zoomPercent=Mathf.Clamp(zoomPercent+change,60,140);
+            zoomPercent=Mathf.Clamp(zoomPercent+change,40,100);
+        }
+
+        void FollowBall(bool snap)
+        {
+            // Keep the side angle stable so the movement controls stay screen-relative.
+            Vector3 b = ball.position;
+            Vector3 goal = new Vector3(0, 1.25f + Mathf.Clamp(b.y-1,0,5)*.14f,
+                Mathf.Clamp(b.z*.16f,-2f,2f));
+            if (snap)
+            {
+                followFocus = goal;
+                followVelocity = Vector3.zero;
+                distanceVelocity = 0;
+            }
+            else followFocus = Vector3.SmoothDamp(followFocus,goal,ref followVelocity,.30f);
+
+            Quaternion rotation = Quaternion.LookRotation(new Vector3(-24,-6.55f,0));
+            Quaternion inverse = Quaternion.Inverse(rotation);
+            float tanY = Mathf.Tan(matchCamera.fieldOfView*Mathf.Deg2Rad*.5f);
+            float tanX = tanY*matchCamera.aspect;
+            if (touchMode)
+            {
+                var layout = new TouchLayout(Screen.safeArea);
+                // Leave room for the aim pad, joystick, shot types and the top bar.
+                float inset = Mathf.Max(layout.origin.x+260*layout.scale,
+                    Screen.width-Screen.safeArea.xMax+218*layout.scale);
+                tanX *= Mathf.Max(.36f,1-2*inset/Screen.width);
+                tanY *= .70f;
+            }
+            else { tanX *= .95f; tanY *= .90f; }
+
+            // In camera space a point fits if |x| <= (distance + z) * tanX,
+            // and likewise for y. Enclose the goals, both keepers and lofted shots.
+            float RequiredDistance(Vector3 point)
+            {
+                Vector3 local = inverse*(point-followFocus);
+                return Mathf.Max(Mathf.Abs(local.x)/tanX,Mathf.Abs(local.y)/tanY)-local.z;
+            }
+            float minimum = RequiredDistance(b)+.35f;
+            for (int side=-1;side<=1;side+=2)
+                for (int edge=-1;edge<=1;edge+=2)
+                    for (int level=0;level<=1;level++)
+                    {
+                        Vector3 corner = new Vector3(edge*HalfWidth,level*(GoalHeight+.1f),side*(HalfLength+1.45f));
+                        minimum = Mathf.Max(minimum,RequiredDistance(corner));
+                    }
+            // Pull back immediately if necessary, ease back in after the play.
+            float desired = (minimum+.4f)*100f/zoomPercent;
+            followDistance = snap ? desired : Mathf.Max(minimum,
+                Mathf.SmoothDamp(followDistance,desired,ref distanceVelocity,.38f));
+            matchCamera.farClipPlane = Mathf.Max(100f,followDistance+30f);
+            matchCamera.transform.SetPositionAndRotation(
+                followFocus-rotation*Vector3.forward*followDistance,rotation);
         }
 
         void UpdateCamera(bool snap)
         {
             if (matchCamera==null||player==null) return;
+            float scale=Mathf.Min(Screen.width/1000f,Screen.height/600f);
+            float margin=touchMode ? 0 : 164f*scale/Mathf.Max(1,Screen.width);
+            matchCamera.rect=new Rect(margin,0,1-2*margin,1);
+            if(cameraView==CameraView.SideFollow)
+            {
+                FollowBall(snap || followDistance==0);
+                return;
+            }
             Vector3 p=player.Position;
             Vector3 baseTarget,focus;
             if(cameraView==CameraView.SideField)
             {
                 baseTarget=new Vector3(24f,7.8f,0);
                 focus=new Vector3(0,1.25f,0);
-            }
-            else if(cameraView==CameraView.SideFollow)
-            {
-                baseTarget=new Vector3(12.5f,5.2f,Mathf.Clamp(p.z+2.3f,-10f,8f));
-                focus=new Vector3(p.x*.3f,1.3f,Mathf.Clamp(p.z+1.4f,-10f,10f));
             }
             else if(mode==Mode.Duel)
             {
@@ -470,7 +528,7 @@ namespace MotionKeeper3D
                 baseTarget=new Vector3(p.x*.45f,4.4f,Mathf.Clamp(p.z-8f,-20f,-4f));
                 focus=new Vector3(p.x*.15f,1.2f,Mathf.Min(9,p.z+4f));
             }
-            Vector3 target=focus+(baseTarget-focus)/(zoomPercent/100f);
+            Vector3 target=focus+(baseTarget-focus)/(1.4f*zoomPercent/100f);
             float blend=1-Mathf.Exp(-Time.deltaTime*6);
             matchCamera.transform.position=snap?target:Vector3.Lerp(matchCamera.transform.position,target,blend);
             Quaternion facing=Quaternion.LookRotation(focus-matchCamera.transform.position,Vector3.up);
@@ -490,7 +548,6 @@ namespace MotionKeeper3D
             float scale=Mathf.Min(Screen.width/1000f,Screen.height/600f);
             if(scale<=0)return;
             float w=Screen.width/scale,h=Screen.height/scale,side=164f;
-            matchCamera.rect=touchMode ? new Rect(0,0,1,1) : new Rect(side*scale/Screen.width,0,1-2*side*scale/Screen.width,1);
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
             Color ink=new Color(.035f,.075f,.075f),card=new Color(.075f,.15f,.15f),lime=new Color(.86f,1f,.39f),muted=new Color(.76f,.85f,.81f);
             if(titleStyle==null)
