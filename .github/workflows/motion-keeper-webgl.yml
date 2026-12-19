@@ -14,23 +14,43 @@ jobs:
           const {PNG}=require('pngjs')
           ;(async()=>{
             const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
-            const page=await browser.newPage()
+            const page=await browser.newPage({hasTouch:true,viewport:{width:1100,height:650}})
             let logs=new Set()
             function note(s){if(logs.size<24&&!logs.has(s)){logs.add(s);console.log('::notice::'+s.replace(/[\r\n]+/g,' ').slice(0,480))}}
             page.on('console',m=>{if(/error|exception|shader|failed|abort|unavailable|unsupported|missing|loaded|initializ|unhandled|warning/i.test(m.text()))note(m.text())})
             page.on('pageerror',e=>note(e.message))
             page.on('response',r=>{if(r.status()>=400)note(r.status()+' '+r.url())})
             await page.goto('https://dny09.github.io/motion-keeper/3d/')
-            for(let i=0;i<3;i++){
-              await page.waitForTimeout(10000)
-              const {data,width,height}=PNG.sync.read(await page.locator('canvas').screenshot())
-              let green=0,dark=0
-              for(let j=0;j<data.length;j+=4){
-                if(data[j+1]>data[j]*1.25&&data[j+1]>data[j+2]*1.1&&data[j+1]>35)green++
-                if(data[j]+data[j+1]+data[j+2]<50)dark++
+            const canvas=page.locator('#unity-canvas')
+            await page.waitForTimeout(12000)
+            const client=await page.context().newCDPSession(page)
+            async function drag(a,b){
+              const box=await canvas.boundingBox()
+              for(let n=0;n<=8;n++){
+                await client.send('Input.dispatchTouchEvent',{type:n?'touchMove':'touchStart',touchPoints:[{x:box.x+.5*box.width,y:box.y+box.height*(a+(b-a)*n/8),id:1}]})
+                await page.waitForTimeout(115)
               }
-              console.log('::notice::'+JSON.stringify({width,height,green,dark,body:(await page.locator('body').innerText()).slice(0,120)}))
+              await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
             }
+            async function turf(){
+              await page.waitForTimeout(2800)
+              const {data,width,height}=PNG.sync.read(await canvas.screenshot())
+              let green=0
+              for(let y=0;y<height;y++)for(let x=Math.floor(width*.36);x<width*.64;x++){
+                let j=(y*width+x)*4
+                if(data[j+1]>data[j]*1.25&&data[j+1]>data[j+2]*1.1&&data[j+1]>35)green++
+              }
+              return green
+            }
+            await drag(.5,.5)
+            const before=await turf()
+            await drag(.73,.27)
+            const raised=await turf()
+            const settled=await turf()
+            await drag(.27,.73)
+            const restored=await turf()
+            note(JSON.stringify({before,raised,settled,restored}))
+            if(!before || Math.abs(raised-before)<2000 || Math.abs(settled-raised)>2000 || Math.abs(restored-before)>4000)throw Error('Camera drag did not round-trip')
             await browser.close()
           })().catch(e=>{console.log('::error::'+e.message);process.exit(1)})
           JS
