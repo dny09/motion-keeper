@@ -22,6 +22,10 @@ Primer prototipo nativo de Unity. Vive en `unity/` del mismo repositorio; el `in
 - Los tiros y rebotes dejan una estela breve que se desvanece al perder velocidad y se borra al atrapar el balón.
 - En la cámara lateral, las flechas se orientan con la pantalla: izquierda/derecha desplazan al portero horizontalmente y arriba/abajo lo alejan o acercan a la cámara.
 
+### Ayuda al defensor
+
+En GK vs GK, el aviso inferior estima por dónde llegará el disparo según la posición del portero, la velocidad del balón y los rebotes. La cuadrícula representa la portería vista desde el defensor. Acércate al lado indicado y espera la señal **AHORA**. Usa la tecla indicada para lanzarte o mantén **S** para atrapar un tiro al centro. En móvil, toca el aviso o una casilla de **ATAJA**. La ayuda orienta la estirada, pero tú eliges el momento y debes desplazarte si el balón queda lejos.
+
 ### Controles táctiles (navegador móvil)
 
 - Gira el teléfono a horizontal para tener más espacio de juego.
