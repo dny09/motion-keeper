@@ -77,8 +77,16 @@
     if(index===32)return state;
     if(index===33)return body[0];
     if(index===34)return body[1];
+    if(index >= 40 && index < 46) {
+      try {
+        const records=JSON.parse(localStorage.getItem('gk-desvio-v1') || '{}');
+        const key=(index>=43 ? 'free-' : '')+['rookie','pro','elite'][(index-40)%3];
+        return Math.min(18,Math.max(0,Number(records[key])||0));
+      } catch { return 0; }
+    }
     if(index===0){
-      pad=Array.from(navigator.getGamepads?.() || []).find(Boolean);
+      try { pad=Array.from(navigator.getGamepads?.() || []).find(Boolean); }
+      catch { pad=null; }
       return pad?1:0;
     }
     if(!pad)return 0;

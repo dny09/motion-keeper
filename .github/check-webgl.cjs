@@ -8,10 +8,13 @@ async function check() {
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
   });
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({hasTouch: true, viewport: {width: 1000, height: 625}});
+    const results = new Set();
     let failure;
     page.on('pageerror', error => { failure = error.message; });
     page.on('console', message => {
+      const result = message.text().match(/Training (FreeKick|Machine) 1\/18/);
+      if (result) results.add(result[1]);
       if (/Exception:|RuntimeError:|Aborted\(/.test(message.text())) {
         failure = message.text().split('\n')[0];
       }
@@ -34,11 +37,25 @@ async function check() {
       if (turf > width * height * .015) {
         console.log('::notice::WebGL rendered the pitch in Chrome (' + turf + ' turf pixels)');
         if (!await page.evaluate(() => typeof window.mkInput === 'function')) throw new Error('Missing WebGL controls');
-        await canvas.click();
-        for (const key of ['F3', 'F4']) {
-          await page.keyboard.press(key, {delay: 350});
-          await page.waitForTimeout(5500);
+        const client = await page.context().newCDPSession(page);
+        const box = await canvas.boundingBox();
+        const scale = Math.min(box.width / 1000, box.height / 600);
+        async function tap(x,y) {
+          const touchPoints = [{x:box.x+x*scale, y:box.y+y*scale, id:1}];
+          await client.send('Input.dispatchTouchEvent',{type:'touchStart', touchPoints});
+          await page.waitForTimeout(420);
+          await client.send('Input.dispatchTouchEvent',{type:'touchEnd', touchPoints:[]});
+          await page.waitForTimeout(420);
+        }
+        const left=box.width/scale/2-372, top=box.height/scale/2-264;
+        for (const [mode, offset] of [['FreeKick',376], ['Machine',564]]) {
+          await tap(80,40);
+          await tap(left+offset+90,top+109);
+          await tap(left+494,top+478);
+          for (let i=0; i<36 && !results.has(mode) && !failure; i++) await page.waitForTimeout(1000);
           if (failure) throw new Error(failure);
+          if (!results.has(mode)) throw new Error('No shot recorded after touch selection of '+mode);
+          console.log('::notice::Touch selection and first shot confirmed in '+mode);
         }
         return;
       }

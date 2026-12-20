@@ -5,6 +5,7 @@ namespace MotionKeeper3D
     public sealed partial class MotionKeeperGame
     {
         bool sessionOpen, sound;
+        float pauseStart;
         int nextMode, nextLevel, nextWeather;
         GUIStyle menuFont;
         AudioSource speaker;
@@ -42,6 +43,7 @@ namespace MotionKeeper3D
             nextMode=(int)mode;
             nextLevel=level;
             nextWeather=(int)weather;
+            pauseStart=Time.unscaledTime;
             sessionOpen=true;
             charging=false;
             touchShootFinger=cameraFinger=-1;
@@ -49,8 +51,10 @@ namespace MotionKeeper3D
             Time.timeScale=0;
         }
 
-        void CloseSession()
+        void CloseSession(bool starting=false)
         {
+            if(!starting && !Training) MKInput(31);
+            if(Training && owner==Possession.Free) shotTime+=Time.unscaledTime-pauseStart;
             sessionOpen=false;
             Time.timeScale=1;
         }
@@ -131,7 +135,7 @@ namespace MotionKeeper3D
                 if(nextMode<2 && tracking!=0) MKInput(31);
                 level=nextLevel;
                 weather=(Weather)nextWeather;
-                CloseSession();
+                CloseSession(true);
                 ResetMatch((Mode)nextMode);
             }
         }

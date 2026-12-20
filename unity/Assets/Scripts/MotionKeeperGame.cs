@@ -422,8 +422,10 @@ namespace MotionKeeper3D
                 if (technique==3) Tile(new Rect(shot.x-96,shot.y-151,192,38),"PRECISIÓN "+Mathf.RoundToInt(100-45*power*power)+"%");
             }
             else if (lastSpeed>0) Tile(new Rect(shot.x-74,shot.y-142,148,40),Mathf.RoundToInt(lastSpeed)+" km/h");
+            if(mode==Mode.Practice && fastestPunt>0) GUI.Label(new Rect(shot.x-90,shot.y-169,180,26),"MEJOR  "+fastestPunt+" km/h",selectedStyle);
             if(Training) DrawTraining(layout.width,layout.height,ink,lime);
-            else if (owner==Possession.Goal || finished) Tile(new Rect(mid-165,86,330,56),notice,true);
+            else if(finished) DrawDuelResult(layout.width,layout.height,ink);
+            else if (owner==Possession.Goal) Tile(new Rect(mid-165,86,330,56),notice,true);
         }
 
         void LateUpdate()
@@ -634,6 +636,7 @@ namespace MotionKeeper3D
                         Launch(from,target,kickTechnique,kickPower);
                         if(Training) owner=Possession.Clearance;
                         lastSpeed=ball.linearVelocity.magnitude*3.6f; attempts++;
+                        fastestPunt=Mathf.Max(fastestPunt,Mathf.RoundToInt(lastSpeed));
                         kicking=false; player.FinishKick(kickTechnique); catchCooldown=.38f;
                         if(kickTechnique==3)recoveryTimer=.55f;
                     }
@@ -669,6 +672,11 @@ namespace MotionKeeper3D
                 float speed=ball.linearVelocity.magnitude;
                 if (player.TryReach(p,speed,Input.GetKey(KeyCode.S)||Time.time<grabUntil,diveAge>0,out bool grab,Defending && (diveAge>0 || Time.time<grabUntil)))
                 {
+                    if(mode==Mode.Duel && p.z<0 && ball.linearVelocity.z<0 && !touched)
+                    {
+                        duelSaves++;
+                        touched=true;
+                    }
                     if(Training) touched=true;
                     if(grab && Training) RecordShot(true,true);
                     else if (grab) SetOwner(Possession.Player,true);
@@ -803,6 +811,7 @@ namespace MotionKeeper3D
             float range=new Vector2(delta.x,delta.z).magnitude;
             float pace=style==2?Mathf.Lerp(9,15,power):style==3?Mathf.Lerp(18,29,power):style==1?Mathf.Lerp(15,24,power):Mathf.Lerp(13,21,power);
             float flight=Mathf.Clamp(range/pace,.28f,2.4f);
+            touched=false;
             SetOwner(Possession.Free);
             ball.position=from;
             previousBall=from;
@@ -1010,7 +1019,7 @@ namespace MotionKeeper3D
                 GUI.color=Color.white;
             }
             Panel(new Rect(12,h-95,side-24,81),card);
-            GUI.Label(new Rect(22,h-88,side-44,72),"F1  Práctica\nF2  GK vs GK\nV    Cambiar cámara\nR    Reiniciar",smallStyle);
+            GUI.Label(new Rect(22,h-88,side-44,72),"F1  Práctica\nF2  GK vs GK\nF3  Tiro libre\nF4  Máquina\nR    Reiniciar",smallStyle);
             Rect cameraButton=CameraButtonRect();
             Panel(cameraButton,card);
             if(GUI.Button(cameraButton,CameraButtonLabel(),selectedStyle))ToggleCamera();
@@ -1053,10 +1062,12 @@ namespace MotionKeeper3D
                 Panel(new Rect(right,powerY+109,side-24,59),card);
                 GUI.color=lime;GUI.Label(new Rect(right+5,powerY+116,side-34,35),Mathf.RoundToInt(lastSpeed)+" km/h",titleStyle);GUI.color=Color.white;
             }
+            if(mode==Mode.Practice && fastestPunt>0) GUI.Label(new Rect(right,454,side-24,30),"MEJOR  "+fastestPunt+" km/h",selectedStyle);
             Panel(new Rect(right,h-95,side-24,81),card);
             GUI.Label(new Rect(right+9,h-88,side-42,72),"FLECHAS  Mover\nQWE/ASD/ZXC  Apuntar\nSIN BALÓN  Estirada",smallStyle);
             if(Training) DrawTraining(w,h,ink,lime);
-            else if(owner==Possession.Goal||finished)
+            else if(finished) DrawDuelResult(w,h,ink);
+            else if(owner==Possession.Goal)
             {
                 Panel(new Rect(side+80,46,w-2*side-160,54),ink);
                 GUI.color=lime;GUI.Label(new Rect(side+80,51,w-2*side-160,44),notice,titleStyle);GUI.color=Color.white;

@@ -17,6 +17,7 @@ namespace MotionKeeper3D
         int shots, saves, streak, bestStreak, points, reactions, best, onTarget;
         float reactionSum, shotTime, curve, wind;
         bool reacted, touched;
+        int fastestPunt, duelSaves, legacySaves;
         GameObject wall, machine;
         readonly Transform[] blockers=new Transform[5];
         Vector3 launchPoint;
@@ -68,6 +69,14 @@ namespace MotionKeeper3D
             if(Training && !wall) BuildEquipment();
             if(wall) wall.SetActive(mode==Mode.FreeKick);
             if(machine) machine.SetActive(mode==Mode.Machine);
+            // The machine feeds low balls at a controlled speed. Ground friction
+            // otherwise stops the slowest shots before they reach the keeper.
+            PhysicsMaterial football=ball.GetComponent<SphereCollider>().material;
+            football.frictionCombine=mode==Mode.Machine ? PhysicsMaterialCombine.Minimum : PhysicsMaterialCombine.Average;
+            football.dynamicFriction=mode==Mode.Machine ? 0 : .36f;
+            football.staticFriction=mode==Mode.Machine ? 0 : .42f;
+            fastestPunt=duelSaves=0;
+            legacySaves=Training ? (int)MKInput(40+(mode==Mode.FreeKick?3:0)+level) : 0;
             shots=saves=streak=bestStreak=points=reactions=onTarget=0;
             reactionSum=curve=0;
             wind=weather==Weather.Wind ? (Random.value<.5f?-1.4f:1.4f) : 0;
@@ -153,6 +162,7 @@ namespace MotionKeeper3D
         {
             if(shots>=SeriesLength) return;
             saved[shots++]=stopped;
+            Debug.Log("Training "+mode+" "+shots+"/"+SeriesLength);
             streak=stopped?streak+1:0;
             bestStreak=Mathf.Max(streak,bestStreak);
             if(stopped)
@@ -181,6 +191,16 @@ namespace MotionKeeper3D
             Time.timeScale=1;
         }
 
+        void DrawDuelResult(float w,float h,Color ink)
+        {
+            Rect card=new Rect(w*.5f-222,h*.5f-109,444,218);
+            TouchLayout.Round(card,ink,20);
+            GUI.Label(new Rect(card.x,card.y+22,444,48),notice+"    "+us+" – "+them,titleStyle);
+            GUI.Label(new Rect(card.x,card.y+72,444,82),duelSaves+" ATAJADAS     "+attempts+" DISPAROS\n\n"+
+                Mathf.RoundToInt(100f*us/Mathf.Max(1,attempts))+"% CONVERSIÓN",selectedStyle);
+            GUI.Label(new Rect(card.x,card.y+157,444,40),"SESIÓN para la revancha",selectedStyle);
+        }
+
         void DrawTraining(float w,float h,Color ink,Color lime)
         {
             float x=w*.5f;
@@ -192,7 +212,8 @@ namespace MotionKeeper3D
                 GUI.Label(new Rect(x-220,h*.5f-75,440,130),
                     Mathf.RoundToInt(saves*100f/SeriesLength)+"% EFECTIVIDAD    ·    RACHA "+bestStreak+
                     "\n\nREACCIÓN MEDIA   "+reaction+"\n\n"+points+" PTS    ·    RÉCORD "+best,selectedStyle);
-                GUI.Label(new Rect(x-210,h*.5f+68,420,40),"Abre SESIÓN para volver a jugar",selectedStyle);
+                if(legacySaves>0) GUI.Label(new Rect(x-210,h*.5f+54,420,30),"Mejor marca anterior   "+legacySaves+" / 18",selectedStyle);
+                GUI.Label(new Rect(x-210,h*.5f+86,420,40),"Abre SESIÓN para volver a jugar",selectedStyle);
                 return;
             }
             TouchLayout.Round(new Rect(x-158,79,316,52),ink,12);
