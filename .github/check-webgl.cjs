@@ -33,6 +33,13 @@ async function check() {
       }
       if (turf > width * height * .015) {
         console.log('::notice::WebGL rendered the pitch in Chrome (' + turf + ' turf pixels)');
+        if (!await page.evaluate(() => typeof window.mkInput === 'function')) throw new Error('Missing WebGL controls');
+        await canvas.click();
+        for (const key of ['F3', 'F4']) {
+          await page.keyboard.press(key, {delay: 350});
+          await page.waitForTimeout(5500);
+          if (failure) throw new Error(failure);
+        }
         return;
       }
     }

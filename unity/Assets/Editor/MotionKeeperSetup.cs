@@ -85,7 +85,8 @@ namespace MotionKeeper3D
                     #unity-footer { display:none }
                 }
             </style>";
-            File.WriteAllText(index,html.Replace("</head>",mobileStyle+"</head>"));
+            File.Copy(Path.Combine(Application.dataPath,"../Web/controls.js"),Path.Combine(output,"controls.js"),true);
+            File.WriteAllText(index,html.Replace("</head>",mobileStyle+"<script src='controls.js'></script></head>"));
             Debug.Log("Motion Keeper 3D WebGL: "+output);
         }
     }

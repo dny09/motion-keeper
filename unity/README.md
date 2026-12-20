@@ -1,6 +1,6 @@
 # Motion Keeper 3D — 0.1.0
 
-Primer prototipo nativo de Unity. Vive en `unity/` del mismo repositorio; el `index.html` de la raíz continúa siendo el juego HTML de producción.
+El proyecto Unity es la versión principal de Motion Keeper. La portada redirige a `3d/`.
 
 ## Abrir y jugar
 
@@ -8,6 +8,12 @@ Primer prototipo nativo de Unity. Vive en `unity/` del mismo repositorio; el `in
 2. Clona este repositorio. En Unity Hub elige Add / Add project from disk y selecciona la carpeta `unity`, no la raíz.
 3. En la primera importación, el editor genera `Assets/Scenes/MotionKeeper.unity`. Si no se abre automáticamente, usa **Motion Keeper > Preparar escena**.
 4. Presiona Play. La cancha, portero, balón, cámara y rival se crean en ejecución. La escena editada sólo contiene el controlador inicial.
+
+### Sesión
+
+Pulsa **P** o toca **Sesión** para pausar, elegir modo, dificultad, clima y sonido. **Volver** reanuda la partida. **Iniciar sesión** comienza una nueva. Con **F3** entrenas tiros libres y con **F4** disparos de máquina. Cada serie tiene 18 tiros. Tras un blocaje puedes despejar o esperar seis segundos. Los récords se guardan por modo, clima y dificultad en el dispositivo.
+
+En WebGL, activa el mando pulsando un botón. Usa la palanca izquierda para moverte, la derecha para apuntar, B/Círculo para cargar y soltar, RT/R2 para atajar con ayuda y Opciones para pausar. En Tiro libre y Máquina se puede activar la cámara voluntariamente. Centra el torso y muestra ambas manos. MediaPipe descarga el detector y el modelo desde jsDelivr y Google. El navegador procesa el vídeo localmente.
 
 ### Controles (teclado)
 
@@ -63,10 +69,6 @@ Si hay blocaje, el portero protege el balón contra el pecho. Tras un desvío la
 
 ## Compilación y publicación
 
-En Unity, selecciona Motion Keeper > Compilar para navegador (WebGL). El resultado queda en `unity/Builds/WebGL/` (ignorado en Git). Para desplegar en el mismo GitHub Pages, publica el contenido de esa carpeta bajo una ruta separada, por ejemplo `3d/`, sin reemplazar `index.html`. Hasta que exista una compilación real, no hay URL jugable de Unity.
+En Unity, selecciona **Motion Keeper > Compilar para navegador (WebGL)**. El resultado queda en `unity/Builds/WebGL/`. GitHub Actions compila con Unity 6000.0.67f1, prueba el juego en Chrome y, al solicitar la publicación, copia el juego a `/3d/` y el acceso directo a la raíz. La carpeta `reference/` queda fuera del sitio.
 
-## Estado y límites
-
-Prototipo inicial con modelo zombi de Quaternius bajo CC0; la procedencia y licencia están en `Assets/Resources/QuaterniusZombie/`. El esqueleto visual sigue la animación procedural del portero y los guantes y botas se dibujan por separado. Se eligió Built-in Render Pipeline sin paquetes externos para minimizar dependencias de importación; Animator, clips y Blend Trees quedan como mejoras posteriores. Las cuatro técnicas tienen trayectoria y poses iniciales, no una simulación completa del golpeo o del bote. El CPU, la red y las recogidas son básicos. Teclado y controles táctiles básicos implementados; mando, replay, opciones de clima y todas las mecánicas avanzadas del HTML quedan pendientes.
-
-Validación: código y estructura revisados estáticamente. **Aún no compilado ni ejecutado en Unity**. No se ha generado WebGL ni publicado un build. El proyecto HTML permanece intacto.
+El modelo de Quaternius tiene licencia CC0. Puedes consultar su procedencia en `Assets/Resources/QuaterniusZombie/`.

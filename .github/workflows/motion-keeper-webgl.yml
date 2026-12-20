@@ -3,13 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 'Publicar HTML y 3D juntos en GitHub Pages (requiere Pages > GitHub Actions)'
+        description: 'Publicar Motion Keeper 3D en GitHub Pages (requiere Pages > GitHub Actions)'
         type: boolean
         default: false
   push:
     branches: [main]
     paths:
       - 'unity/**'
+      - 'index.html'
+      - '.github/check-webgl.cjs'
       - '.github/workflows/motion-keeper-webgl.yml'
 permissions:
   contents: read
@@ -81,7 +83,7 @@ jobs:
           name: motion-keeper-3d-webgl
           path: build/WebGL/MotionKeeper3D
           if-no-files-found: error
-      - name: Preparar sitio sin sustituir el HTML
+      - name: Preparar portada y juego 3D
         if: steps.license.outputs.ready == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish
         shell: bash
         run: |
@@ -89,7 +91,7 @@ jobs:
           cp index.html _site/index.html
           cp -a build/WebGL/MotionKeeper3D/. _site/3d/
           touch _site/.nojekyll
-          cmp index.html _site/index.html
+          test -s _site/3d/controls.js
       - name: Empaquetar GitHub Pages
         if: steps.license.outputs.ready == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish
         uses: actions/upload-pages-artifact@v3
@@ -106,6 +108,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Publicar ambos juegos
+      - name: Publicar Motion Keeper 3D
         id: deployment
         uses: actions/deploy-pages@v4
