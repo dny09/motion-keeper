@@ -43,7 +43,7 @@ jobs:
                 ctx.drawImage(game,game.width/2-104*scale,game.height-35*scale,208*scale,1,0,0,100,1)
                 const data=ctx.getImageData(0,0,100,1).data
                 let count=0
-                for(let i=0;i<data.length;i+=4)
+                for(let i=0;i<4*65;i+=4)
                   if(data[i]>160 && data[i+1]>190 && data[i+1]-data[i+2]>35)count++
                 window.samples.push(count)
                 requestAnimationFrame(sample)
@@ -60,8 +60,8 @@ jobs:
               await page.waitForTimeout(3200)
               const counts=await page.evaluate(()=>window.samples)
               const peak=Math.max(...counts)
-              note(JSON.stringify({key,frames:counts.length,peak,end:counts.at(-1),progress:counts.filter(n=>n>0).slice(-12)}))
-              if(peak<15||counts.at(-1)>10)process.exitCode=1
+              note(JSON.stringify({key,frames:counts.length,peak,end:counts.at(-1),progress:counts.filter(n=>n>3)}))
+              if(peak<45||counts.at(-1)>10)process.exitCode=1
             }
             if([...logs].some(s=>/Exception:|RuntimeError:/.test(s)))throw Error('Unity exception')
             await browser.close()
