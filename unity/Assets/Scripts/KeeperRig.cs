@@ -362,13 +362,20 @@ namespace MotionKeeper3D
             visual.localRotation=Quaternion.identity;
             visual.localPosition=Vector3.zero;
         }
-        public bool TryReach(Vector3 p,float speed,bool grabCommand,bool inDive,out bool grab)
+        public bool TryReach(Vector3 p,float speed,bool grabCommand,bool inDive,out bool grab,bool assist=false)
         {
             grab=false;
             Vector3 local=transform.InverseTransformPoint(p);
             if(!inDive&&p.y<.50f&&speed<5.8f&&Mathf.Abs(local.z)<.66f&&Mathf.Abs(local.x)<.63f){grab=true;return true;}
             float gloveDistance=Mathf.Min(Vector3.Distance(p,lHand.position),Vector3.Distance(p,rHand.position));
-            if(gloveDistance<.28f){grab=(grabCommand||inDive)&&speed<22f;return true;}
+            if(gloveDistance<(assist ? .40f : .28f)){grab=(grabCommand||inDive)&&speed<22f;return true;}
+            if(assist && inDive)
+            {
+                // A ball brushing the outstretched arms can still be parried.
+                Vector3 arm=(lHand.position+rHand.position)*.5f-chest.position;
+                float along=Mathf.Clamp01(Vector3.Dot(p-chest.position,arm)/Mathf.Max(.001f,arm.sqrMagnitude));
+                if(Vector3.Distance(p,chest.position+arm*along)<.30f) return true;
+            }
             if(Vector3.Distance(p,chest.position)<.34f){grab=grabCommand&&speed<19.5f;return true;}
             return false;
         }
