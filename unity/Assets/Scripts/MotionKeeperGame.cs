@@ -201,6 +201,19 @@ namespace MotionKeeper3D
 
         void DrawSaveHint(float width,float height,Color lime,Color ink)
         {
+            if(diveAge>0)
+            {
+                float remaining=Mathf.Max(0,player.DiveDuration-diveAge);
+                float recovery=Mathf.InverseLerp(player.LandingTime,player.DiveDuration,diveAge);
+                Rect badge=new Rect(width*.5f-118,height-74,236,50);
+                TouchLayout.Round(badge,ink,14);
+                string text=diveAge<player.LandingTime ? player.DiveLabel :
+                    "LEVANTARSE   "+remaining.ToString("0.0")+" s";
+                GUI.Label(new Rect(badge.x,badge.y+2,badge.width,35),text,selectedStyle);
+                Panel(new Rect(badge.x+14,badge.y+37,208,5),Color.gray);
+                Panel(new Rect(badge.x+14,badge.y+37,208*recovery,5),lime);
+                return;
+            }
             if(saveZone<0) return;
             string side=saveZone%3==0 ? "IZQUIERDA" : saveZone%3==2 ? "DERECHA" : "CENTRO";
             string level=saveZone<3 ? "ALTO" : saveZone<6 ? "MEDIO" : "BAJO";
@@ -388,7 +401,7 @@ namespace MotionKeeper3D
             TouchLayout.Disc(shot,TouchLayout.ShotRadius-5,charging || prompt ? lime : ink);
             GUI.color = charging || prompt ? ink : Color.white;
             GUI.Label(new Rect(shot.x-78,shot.y-45,156,90), charging ? "SUELTA\n"+Mathf.RoundToInt(power*100)+"%" :
-                diveAge>0 ? (attack ? "BALÓN SEGURO" : "ESTIRADA") :
+                diveAge>0 ? (attack ? "BALÓN SEGURO" : player.DiveLabel) :
                 prompt ? "TOCA PARA\nATAJAR" : saveZone>=0 ? "LISTO" :
                 attack ? "DESLIZA\nY SUELTA" : "DESLIZA\nPARA ATAJAR",mobileText);
             GUI.color = Color.white;
@@ -533,7 +546,7 @@ namespace MotionKeeper3D
                 float diveStep=diveAge<DiveLead ? dt*diveRate : dt;
                 diveAge+=diveStep;
                 player.Dive(diveVector,diveAge,diveStep,holding,holdAge);
-                if (diveAge>=KeeperRig.DiveDuration) { diveAge=0; player.EndDive(); }
+                if (diveAge>=player.DiveDuration) { diveAge=0; player.EndDive(); }
             }
             if (owner==Possession.Goal)
             {
@@ -662,7 +675,7 @@ namespace MotionKeeper3D
             {
                 rivalDiveAge+=dt;
                 rival.Dive(rivalDiveVector,rivalDiveAge,dt,holding,holdAge,true);
-                if(rivalDiveAge>=KeeperRig.DiveDuration)
+                if(rivalDiveAge>=rival.DiveDuration)
                 {
                     rival.EndDive();
                     rivalDiveAge=0;
@@ -714,7 +727,14 @@ namespace MotionKeeper3D
             Vector3 cross=Vector3.Lerp(before,now,t);
             return Mathf.Abs(cross.x)<GoalHalf-.11f && cross.y>.02f && cross.y<GoalHeight-.11f;
         }
-        void Score(string msg) { owner=Possession.Goal; notice=msg; resetTimer=Mathf.Max(1.15f,KeeperRig.DiveDuration-Mathf.Max(diveAge,rivalDiveAge)); }
+        void Score(string msg)
+        {
+            owner=Possession.Goal;
+            notice=msg;
+            resetTimer=1.15f;
+            if(diveAge>0) resetTimer=Mathf.Max(resetTimer,player.DiveDuration-diveAge);
+            if(rivalDiveAge>0) resetTimer=Mathf.Max(resetTimer,rival.DiveDuration-rivalDiveAge);
+        }
 
         void Deflect(KeeperRig keeper,bool ours)
         {
