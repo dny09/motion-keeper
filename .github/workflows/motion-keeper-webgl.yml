@@ -31,55 +31,38 @@ jobs:
             const canvas=page.locator('#unity-canvas')
             await page.waitForTimeout(12000)
             note(JSON.stringify(await canvas.boundingBox()))
-            const client=await page.context().newCDPSession(page)
-            const box=await canvas.boundingBox()
-            const scale=Math.min(box.width/1000,box.height/600)
-            const w=box.width/scale,h=box.height/scale
-            async function send(type,x,y,delay=260){
-              const touchPoints=x==null?[]:[{x:box.x+x*scale,y:box.y+y*scale,id:1}]
-              await client.send('Input.dispatchTouchEvent',{type,touchPoints})
-              await page.waitForTimeout(delay)
-            }
-            await send('touchStart',500,300)
-            await send('touchEnd')
+            await canvas.click()
             await page.evaluate(()=>{
               const game=document.querySelector('canvas')
               const probe=document.createElement('canvas')
-              probe.width=2;probe.height=1
+              probe.width=100;probe.height=1
               const ctx=probe.getContext('2d',{willReadFrequently:true})
-              const scale=Math.min(game.width/1000,game.height/600)
               window.samples=[]
               function sample(){
-                const x=game.width-121*scale,y=game.height-178*scale
-                ctx.drawImage(game,x,y,1,1,0,0,1,1)
-                ctx.drawImage(game,game.width/2+71*scale,game.height-55*scale,1,1,1,0,1,1)
-                const [r,g,b,a,u,v,z]=ctx.getImageData(0,0,2,1).data
-                const ready=r>170&&g>180&&g-b>25&&u>170&&v>180&&v-z>25
-                const queued=r<130&&u<215&&v>175&&z>200&&z-u>35
-                const state=ready?'ready':queued?'queued':'other'
-                if(window.samples.at(-1)?.state!==state)window.samples.push({state,t:Math.round(performance.now()),rgb:[r,g,b,u,v,z]})
+                const scale=Math.min(game.width/1000,game.height/600)
+                ctx.drawImage(game,game.width/2-104*scale,game.height-35*scale,208*scale,1,0,0,100,1)
+                const data=ctx.getImageData(0,0,100,1).data
+                let count=0
+                for(let i=0;i<data.length;i+=4)
+                  if(data[i]>160 && data[i+1]>190 && data[i+1]-data[i+2]>35)count++
+                window.samples.push(count)
                 requestAnimationFrame(sample)
               }
               requestAnimationFrame(sample)
             })
-            let ok=false
-            for(let attempt=0;attempt<4&&!ok;attempt++){
-              await send('touchStart',211,40)
-              await send('touchEnd')
+            for(const key of ['x','z','d','e']){
+              await page.keyboard.press('F2',{delay:200})
+              await page.waitForTimeout(450)
+              await page.keyboard.press('Space',{delay:300})
+              await page.waitForTimeout(850)
               await page.evaluate(()=>window.samples=[])
-              await send('touchStart',w-121,h-119,250)
-              await send('touchMove',w-198,h-196,120)
-              await send('touchEnd',null,null,100)
-              try{
-                await page.waitForFunction(()=>window.samples.at(-1)?.state==='ready',null,{timeout:14000,polling:20})
-                note('tap '+await page.evaluate(()=>performance.now()))
-                await send('touchStart',w-121,h-119,90)
-                await send('touchEnd',null,null,2600)
-                ok=await page.evaluate(()=>window.samples.some(s=>s.state==='queued'))
-              }catch(e){note(e.message)}
-              note(JSON.stringify(await page.evaluate(()=>window.samples.slice(-6))))
+              await page.keyboard.press(key,{delay:200})
+              await page.waitForTimeout(3200)
+              const counts=await page.evaluate(()=>window.samples)
+              const peak=Math.max(...counts)
+              note(JSON.stringify({key,frames:counts.length,peak,end:counts.at(-1),progress:counts.filter(n=>n>0).slice(-12)}))
+              if(peak<15||counts.at(-1)>10)process.exitCode=1
             }
-            if(!ok)throw Error('Save prompt and tap confirmation not both detected')
             if([...logs].some(s=>/Exception:|RuntimeError:/.test(s)))throw Error('Unity exception')
             await browser.close()
           })().catch(e=>{console.log('::error::'+e.message);process.exit(1)})
