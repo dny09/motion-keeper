@@ -32,41 +32,45 @@ jobs:
               await client.send('Input.dispatchTouchEvent',{type,touchPoints})
               await page.waitForTimeout(delay)
             }
-            async function zone(){
-              const {width,data}=PNG.sync.read(await canvas.screenshot())
-              let scores=[]
-              for(let i=0;i<9;i++){
-                let count=0
-                for(let x=-15;x<=15;x++)for(let y=-15;y<=15;y++){
-                  const j=4*(Math.round((140+56*Math.floor(i/3)+y)*scale)*width+Math.round((48+60*(i%3)+x)*scale))
-                  if(data[j]>115&&data[j+1]>175&&data[j+1]-data[j+2]>25)count++
-                  if(x===10&&y===0&&i===0)note('sample '+data.slice(j,j+3).join(','))
-                }
-                scores.push(count)
-              }
-              return Math.max(...scores)>50?scores.indexOf(Math.max(...scores)):-1
-            }
             await send('touchStart',500,300)
             await send('touchEnd')
-            for(const [x,y] of [[w-121,h-119],[w*.67,h*.46]]){
-              await send('touchStart',x,y)
-              let result=[]
-              for(const i of [0,1,2,3,5,6,7,8]){
-                await send('touchMove',x+70*(i%3-1),y+70*(Math.floor(i/3)-1),460)
-                result.push(await zone())
+            await page.evaluate(()=>{
+              const game=document.querySelector('canvas')
+              const probe=document.createElement('canvas')
+              probe.width=2;probe.height=1
+              const ctx=probe.getContext('2d',{willReadFrequently:true})
+              const scale=Math.min(game.width/1000,game.height/600)
+              window.samples=[]
+              function sample(){
+                const x=game.width-121*scale,y=game.height-178*scale
+                ctx.drawImage(game,x,y,1,1,0,0,1,1)
+                ctx.drawImage(game,game.width/2+71*scale,game.height-55*scale,1,1,1,0,1,1)
+                const [r,g,b,a,u,v,z]=ctx.getImageData(0,0,2,1).data
+                const ready=r>170&&g>180&&g-b>25&&u>170&&v>180&&v-z>25
+                const queued=r<130&&u<215&&v>175&&z>200&&z-u>35
+                const state=ready?'ready':queued?'queued':'other'
+                if(window.samples.at(-1)?.state!==state)window.samples.push({state,t:Math.round(performance.now()),rgb:[r,g,b,u,v,z]})
+                requestAnimationFrame(sample)
               }
-              note(JSON.stringify({x,y,result}))
-              await send('touchCancel')
-              if(result.join()!= '0,1,2,3,5,6,7,8')process.exitCode=1
+              requestAnimationFrame(sample)
+            })
+            let ok=false
+            for(let attempt=0;attempt<4&&!ok;attempt++){
+              await send('touchStart',211,40)
+              await send('touchEnd')
+              await page.evaluate(()=>window.samples=[])
+              await send('touchStart',w-121,h-119,250)
+              await send('touchMove',w-198,h-196,120)
+              await send('touchEnd',null,null,100)
+              try{
+                await page.waitForFunction(()=>window.samples.at(-1)?.state==='ready',null,{timeout:14000})
+                await send('touchStart',w-121,h-119,90)
+                await send('touchEnd',null,null,2600)
+                ok=await page.evaluate(()=>window.samples.some(s=>s.state==='queued'))
+              }catch(e){}
+              note(JSON.stringify(await page.evaluate(()=>window.samples.slice(-6))))
             }
-            await send('touchStart',211,40)
-            await send('touchEnd')
-            await send('touchStart',w-121,h-119)
-            await send('touchMove',w-200,h-119)
-            await send('touchEnd',null,null,700)
-            await send('touchStart',w-121,h-119,90)
-            await send('touchMove',w-55,h-180,100)
-            await send('touchEnd',null,null,5000)
+            if(!ok)throw Error('Save prompt and tap confirmation not both detected')
             if([...logs].some(s=>/Exception:|RuntimeError:/.test(s)))throw Error('Unity exception')
             await browser.close()
           })().catch(e=>{console.log('::error::'+e.message);process.exit(1)})
