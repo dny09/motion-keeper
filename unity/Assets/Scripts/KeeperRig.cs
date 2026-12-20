@@ -270,13 +270,30 @@ namespace MotionKeeper3D
             return style==3?visual.TransformPoint(point):transform.TransformPoint(point);
         }
         public void FinishKick(int style){kickBlend=1;recoveryStyle=style;}
-        public const float DiveDuration=1.36f;
+        enum SaveStyle { Front, Low, Side, High }
+        SaveStyle saveStyle;
+        public float DiveDuration { get; private set; }
+        public float LandingTime { get; private set; }
+        public string DiveLabel { get; private set; }
 
         public void BeginDive(int side,int height)
         {
             diving=true;
             diveSide=side;
             diveElevation=height;
+            saveStyle=side==0 ? SaveStyle.Front : height<0 ? SaveStyle.Low :
+                height>0 ? SaveStyle.High : SaveStyle.Side;
+            switch(saveStyle)
+            {
+                case SaveStyle.Front:
+                    DiveLabel="BLOQUEO"; LandingTime=.56f; DiveDuration=1.00f; break;
+                case SaveStyle.Low:
+                    DiveLabel="RASANTE"; LandingTime=.54f; DiveDuration=1.24f; break;
+                case SaveStyle.High:
+                    DiveLabel="VUELO ALTO"; LandingTime=.73f; DiveDuration=1.78f; break;
+                default:
+                    DiveLabel="LATERAL"; LandingTime=.65f; DiveDuration=1.48f; break;
+            }
             velocity=Vector3.zero;
             stepping=false;
             held=backpedalBlend=kickBlend=0;
@@ -293,10 +310,13 @@ namespace MotionKeeper3D
         {
             // Push off, glide on the landing side, then tuck a knee under the hips.
             float push=Phase(age,0,.10f);
-            float extend=Phase(age,.04f,.31f);
-            float land=Phase(age,.41f,.66f);
-            float kneel=Phase(age,.76f,1.10f);
-            float stand=Phase(age,1.04f,DiveDuration);
+            bool low=saveStyle==SaveStyle.Low, high=saveStyle==SaveStyle.High;
+            float extend=Phase(age,.04f,low?.24f:.31f);
+            float land=Phase(age,.42f,LandingTime);
+            // Let the landing settle before transferring weight onto a knee.
+            float recovery=Mathf.InverseLerp(LandingTime,DiveDuration,age);
+            float kneel=Phase(recovery,high?.26f:.12f,.64f);
+            float stand=Phase(recovery,.55f,1f);
             float side=Mathf.Abs(diveSide);
             float speed=5.2f*push*(1-Phase(age,.13f,.63f))+.65f*land*(1-kneel);
             Vector3 p=Position+dir*speed*dt;
@@ -306,11 +326,11 @@ namespace MotionKeeper3D
             yaw=Mathf.MoveTowardsAngle(yaw,rival?180:0,dt*720);
             transform.rotation=Quaternion.Euler(0,yaw,0);
 
-            float arc=Mathf.Clamp01((age-.055f)/.61f);
+            float arc=Mathf.InverseLerp(.055f,LandingTime,age);
             float flight=4*arc*(1-arc);
-            float lift=side>0 ? (diveElevation>0?1.15f:diveElevation<0?.08f:.53f)
+            float lift=side>0 ? (high?1.15f:low?.025f:.53f)
                               : (diveElevation>0?.46f:0);
-            float roll=diveSide*extend*(Mathf.Lerp(diveElevation>0?69:83,86,land)*(1-kneel)+14*kneel*(1-stand));
+            float roll=diveSide*extend*(Mathf.Lerp(high?69:low?88:83,86,land)*(1-kneel)+14*kneel*(1-stand));
             float lean=12*push*(1-extend)+18*kneel*(1-stand);
             float hipY=.895f-.14f*push*(1-extend)-.34f*kneel*(1-stand);
             if(side==0) hipY-= (diveElevation<0?.43f:.16f)*extend*(1-kneel);
@@ -324,6 +344,8 @@ namespace MotionKeeper3D
             Vector3 Ankle(int leg)
             {
                 float tuck=leg==diveSide ? .24f : .09f;
+                if(low) tuck=leg==diveSide ? .32f : .035f;
+                if(high) tuck=leg==diveSide ? .08f : .37f;
                 Vector3 planted=new Vector3(leg*.14f,.065f,0);
                 Vector3 trailing=new Vector3(leg*.14f,.08f+tuck,-tuck);
                 Vector3 foot=Vector3.Lerp(planted,trailing,side*extend*(1-kneel));
@@ -335,16 +357,24 @@ namespace MotionKeeper3D
 
             // Close both gloves around the ball, then draw it into the chest.
             float gather=holding ? Phase(holdAge,0,.28f) : 0;
-            float reach=Phase(age,0,.21f);
+            float reach=Phase(age,0,low?.15f:.21f);
             float height=side>0 || diveElevation>0 ? .99f : diveElevation<0 ? -.15f : .36f;
             Vector3 Hand(int arm,Vector3 start)
             {
                 Vector3 stretched=new Vector3(arm*.115f,hipY+height,.23f);
+                if(high && arm==-diveSide) stretched=new Vector3(arm*.22f,hipY+1.06f,.18f);
+                if(low) stretched=new Vector3(arm*.10f,hipY+(arm==diveSide?1.01f:.87f),.26f);
+                if(side==0 && diveElevation<=0) stretched.z=.38f;
                 Vector3 protect=new Vector3(arm*.105f,hipY+.35f,.29f);
                 Vector3 rest=new Vector3(arm*.27f,hipY+.17f,.20f);
                 Vector3 carry=new Vector3(arm*.105f,hipY+.25f,.30f);
                 Vector3 hand=Vector3.Lerp(start,stretched,reach);
-                hand=Vector3.Lerp(hand,rest,Phase(age,.55f,1.08f));
+                hand=Vector3.Lerp(hand,rest,Phase(age,LandingTime-.07f,DiveDuration-.1f));
+                if(arm==diveSide && !holding)
+                {
+                    float brace=Phase(recovery,.08f,.46f)*(1-Phase(recovery,.54f,.86f));
+                    hand=Vector3.Lerp(hand,new Vector3(arm*.32f,hipY-.01f,.19f),brace);
+                }
                 return Vector3.Lerp(hand,Vector3.Lerp(protect,carry,stand),gather);
             }
             Arms(Hand(-1,diveLeftHand),Hand(1,diveRightHand),hipY);

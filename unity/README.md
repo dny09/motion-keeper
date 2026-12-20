@@ -28,6 +28,19 @@ En GK vs GK, la jugada baja al 60 % de velocidad durante el último tramo de un 
 
 Para controlar la dirección, desliza a izquierda o derecha y el portero ajustará la altura si aciertas el lado. También puedes elegir una diagonal o usar la cuadrícula de teclas.
 
+### Lances y recuperación
+
+La dirección y la altura seleccionan el estilo para ambos porteros. La barra inferior indica cuándo vuelve el control. Los tiempos se cuentan desde el aterrizaje, en segundos de juego.
+
+| Lance | Recuperación |
+| --- | ---: |
+| Bloqueo frontal | 0.44 s |
+| Rasante | 0.70 s |
+| Lateral | 0.83 s |
+| Vuelo alto | 1.05 s |
+
+Si hay blocaje, el portero protege el balón contra el pecho. Tras un desvío lateral se apoya con una mano para incorporarse.
+
 ### Controles táctiles (navegador móvil)
 
 - Gira el teléfono a horizontal para tener más espacio de juego.
