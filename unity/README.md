@@ -72,3 +72,9 @@ Si hay blocaje, el portero protege el balón contra el pecho. Tras un desvío la
 En Unity, selecciona **Motion Keeper > Compilar para navegador (WebGL)**. El resultado queda en `unity/Builds/WebGL/`. GitHub Actions compila con Unity 6000.0.67f1, prueba el juego en Chrome y, al solicitar la publicación, copia el juego a `/3d/` y el acceso directo a la raíz. La carpeta `reference/` queda fuera del sitio.
 
 El modelo de Quaternius tiene licencia CC0. Puedes consultar su procedencia en `Assets/Resources/QuaterniusZombie/`.
+
+### Desplazamiento defensivo
+
+Con el balón delante, los dos porteros mantienen el pecho orientado hacia la jugada. Usa el joystick con suavidad para ajustar la posición o mantenlo hacia un lado para cubrir más distancia con pasos cruzados. Al invertir la dirección, el portero carga el peso sobre el pie exterior. Al retroceder mantiene la guardia. Antes del disparo hace un salto corto de preparación que no bloquea el movimiento ni el lance.
+
+La compilación de integración continua comprueba el desplazamiento en ambos sentidos de la cancha, la inversión de marcha, los apoyos del salto y la posición de agarre con el modelo de Unity.

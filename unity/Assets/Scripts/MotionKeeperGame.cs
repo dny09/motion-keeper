@@ -574,9 +574,9 @@ namespace MotionKeeper3D
             }
             if (owner==Possession.Goal)
             {
-                if(!animating) player.Move(Vector3.zero,dt,false,-1,false);
+                if(!animating) player.Move(Vector3.zero,dt,false,-1);
                 if(rivalDiveAge>0) UpdateRival(dt);
-                else if(mode==Mode.Duel) rival.Move(Vector3.zero,dt,false,1,false);
+                else if(mode==Mode.Duel) rival.Move(Vector3.zero,dt,false,1);
                 if ((resetTimer-=dt)<=0)
                 {
                     if (mode==Mode.Duel && (us>=3||them>=3)) { finished=true; notice=us>=3?"VICTORIA":"DERROTA"; return; }
@@ -590,8 +590,9 @@ namespace MotionKeeper3D
                 Vector3 movement=kicking?moveInput*.42f:recoveryTimer>0?moveInput*.55f:moveInput;
                 if(bufferedSave>=0 && followSaveHint && saveZone>=0 && saveOffset>2.8f && movement.sqrMagnitude<.01f)
                     movement=Vector3.right*(saveZone%3-1);
-                player.Move(movement,dt,holding,-1,BallInFront(player,-1));
-                if(bufferedSave>=0) player.FaceField(false);
+                float shotIn=owner==Possession.Setup && tracking!=1 && tracking!=2 ? resetTimer :
+                    owner==Possession.Rival && rivalDiveAge<=0 ? rivalRelease-holdAge : 10f;
+                player.Move(movement,dt,holding,-1,ball.position,shotIn);
                 if (kicking) player.FaceField(false);
             }
             if(owner==Possession.Setup)
@@ -613,7 +614,7 @@ namespace MotionKeeper3D
                 {
                     releaseTimer+=dt;
                     float release=kickTechnique==1?.18f:.24f;
-                    float contact=kickTechnique==1?.52f:kickTechnique==3?.46f:.48f;
+                    float contact=KickContact;
                     player.KickPose(kickTechnique,releaseTimer,contact);
                     if (releaseTimer>=release && releaseTimer<contact)
                     {
@@ -765,14 +766,12 @@ namespace MotionKeeper3D
                     target=new Vector3(ball.position.x,0,Mathf.Clamp(ball.position.z,.55f,HalfLength-.4f));
             }
             Vector3 input=Vector3.ClampMagnitude((target-p)*2,1);
-            rival.Move(input,dt,holding,1,BallInFront(rival,1));
-            rival.FaceField(true);
+            float shotIn=kicking ? KickContact-releaseTimer : 10f;
+            rival.Move(input,dt,holding,1,ball.position,shotIn);
+            if(holding) rival.FaceField(true);
         }
 
-        bool BallInFront(KeeperRig keeper,int side)
-        {
-            return Vector3.Dot(ball.position-keeper.Position,Vector3.forward*-side)>.1f;
-        }
+        float KickContact => kickTechnique==1?.52f:kickTechnique==3?.46f:.48f;
 
         static bool InGoal(Vector3 now,Vector3 before,float z)
         {
