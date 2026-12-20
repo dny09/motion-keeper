@@ -20,9 +20,17 @@ jobs:
             page.on('console',m=>{if(/error|exception|shader|failed|abort|unavailable|unsupported|missing|loaded|initializ|unhandled|warning/i.test(m.text()))note(m.text())})
             page.on('pageerror',e=>note(e.message))
             page.on('response',r=>{if(r.status()>=400)note(r.status()+' '+r.url())})
+            await page.addInitScript(()=>{
+              document.addEventListener('DOMContentLoaded',()=>{
+                const style=document.createElement('style')
+                style.textContent='#unity-container,#unity-canvas{width:480px!important;height:300px!important}'
+                document.head.append(style)
+              })
+            })
             await page.goto('https://dny09.github.io/motion-keeper/3d/')
             const canvas=page.locator('#unity-canvas')
             await page.waitForTimeout(12000)
+            note(JSON.stringify(await canvas.boundingBox()))
             const client=await page.context().newCDPSession(page)
             const box=await canvas.boundingBox()
             const scale=Math.min(box.width/1000,box.height/600)
@@ -63,11 +71,12 @@ jobs:
               await send('touchMove',w-198,h-196,120)
               await send('touchEnd',null,null,100)
               try{
-                await page.waitForFunction(()=>window.samples.at(-1)?.state==='ready',null,{timeout:14000})
+                await page.waitForFunction(()=>window.samples.at(-1)?.state==='ready',null,{timeout:14000,polling:20})
+                note('tap '+await page.evaluate(()=>performance.now()))
                 await send('touchStart',w-121,h-119,90)
                 await send('touchEnd',null,null,2600)
                 ok=await page.evaluate(()=>window.samples.some(s=>s.state==='queued'))
-              }catch(e){}
+              }catch(e){note(e.message)}
               note(JSON.stringify(await page.evaluate(()=>window.samples.slice(-6))))
             }
             if(!ok)throw Error('Save prompt and tap confirmation not both detected')
