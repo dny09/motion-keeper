@@ -60,6 +60,7 @@ namespace MotionKeeper3D
         private static void BuildWebTo(string output)
         {
             CreateScene();
+            if(Application.isBatchMode) FootworkCheck.Run();
             if(!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL,BuildTarget.WebGL))
                 throw new System.Exception("Instala Web Build Support en Unity Hub.");
             // GitHub Pages cannot set custom headers for compressed Unity files.
