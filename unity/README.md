@@ -78,3 +78,20 @@ El modelo de Quaternius tiene licencia CC0. Puedes consultar su procedencia en `
 Con el balón delante, los dos porteros mantienen el pecho orientado hacia la jugada. Usa el joystick con suavidad para ajustar la posición o mantenlo hacia un lado para cubrir más distancia con pasos cruzados. Al invertir la dirección, el portero carga el peso sobre el pie exterior. Al retroceder mantiene la guardia. Antes del disparo hace un salto corto de preparación que no bloquea el movimiento ni el lance.
 
 La compilación de integración continua comprueba el desplazamiento en ambos sentidos de la cancha, la inversión de marcha, los apoyos del salto y la posición de agarre con el modelo de Unity.
+
+### Ocho técnicas de atajada
+
+Con el aviso de atajada, toca el círculo derecho o pulsa Espacio para seguir el tiro. Desliza hacia un lado para elegir la dirección y deja que el portero ajuste la altura. Una diagonal permite elegir también la altura. El portero rival aplica las mismas técnicas al defender su arco.
+
+| Situación | Respuesta |
+|---|---|
+| Raso cercano | Derrumbe lateral con las piernas recogidas |
+| Raso alejado | Estirada rasante con deslizamiento |
+| Media altura a un lado | Vuelo lateral |
+| Tiro exigente en altura o distancia | Palomita con el brazo del lado del tiro extendido |
+| Escuadra | Mano cambiada con el guante superior para desviar |
+| Remate frontal o mano a mano | Bloqueo en cruz |
+| Raso rápido a distancia de pierna | Parada con el pie y rebote |
+| Alto sobre el portero | Salto vertical con ambas manos |
+
+La selección combina el punto de paso previsto, la velocidad y el tiempo de vuelo. Una pelota frontal controlable se puede blocar de pie. Los tiempos de recuperación dependen de la técnica.
