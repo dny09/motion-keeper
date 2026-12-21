@@ -18,7 +18,7 @@ namespace MotionKeeper3D
         private Quaternion headRest;
         private bool stepping, stepLeft, diving;
         private int diveSide, recoveryStyle;
-        private float diveElevation;
+
         private Vector3 diveLeftHand,diveRightHand;
         private Vector3 grip;
         public Vector3 Position => transform.position;
@@ -366,30 +366,56 @@ namespace MotionKeeper3D
             return style==3?visual.TransformPoint(point):transform.TransformPoint(point);
         }
         public void FinishKick(int style){kickBlend=1;recoveryStyle=style;}
-        enum SaveStyle { Front, Low, Side, High }
-        SaveStyle saveStyle;
+        public enum SaveStyle { Collapse, Slide, Lateral, FullStretch, TopHand, Cross, Foot, Vertical }
+        public SaveStyle Style { get; private set; }
         public float DiveDuration { get; private set; }
         public float LandingTime { get; private set; }
         public string DiveLabel { get; private set; }
+        public const float ContactTime=.42f;
+        Vector3 diveOrigin;
+        float gap, targetY, travel, contactRoll, contactHip;
+        bool grounded => Style==SaveStyle.Cross || Style==SaveStyle.Foot;
 
-        public void BeginDive(int side,int height)
+        // Offset is relative to the keeper's right. Both goals use the same technique.
+        public void BeginDive(float offset,float height,float speed,float flightTime)
         {
             diving=true;
-            diveSide=side;
-            diveElevation=height;
-            saveStyle=side==0 ? SaveStyle.Front : height<0 ? SaveStyle.Low :
-                height>0 ? SaveStyle.High : SaveStyle.Side;
-            switch(saveStyle)
+            diveOrigin=Position;
+            diveSide=offset<0?-1:1;
+            gap=Mathf.Abs(offset);
+            targetY=Mathf.Clamp(height,.11f,2.85f);
+            bool close=flightTime<.60f;
+            if(gap<=.43f && targetY>1.4f) Style=SaveStyle.Vertical;
+            else if(targetY<.52f && gap>.22f && gap<=1.15f && (speed>=18 || close)) Style=SaveStyle.Foot;
+            else if(gap<=.43f || (close && gap<.8f && targetY<1.35f)) Style=SaveStyle.Cross;
+            else if(targetY<.72f) Style=gap<1.38f?SaveStyle.Collapse:SaveStyle.Slide;
+            else if(targetY>=1.78f && gap>=1.45f) Style=SaveStyle.TopHand;
+            else if(gap>=2.05f || targetY>1.4f) Style=SaveStyle.FullStretch;
+            else Style=SaveStyle.Lateral;
+
+            void Profile(string label,float land,float recovery,float angle,float reach)
             {
-                case SaveStyle.Front:
-                    DiveLabel="BLOQUEO"; LandingTime=.56f; DiveDuration=1.00f; break;
-                case SaveStyle.Low:
-                    DiveLabel="RASANTE"; LandingTime=.54f; DiveDuration=1.24f; break;
-                case SaveStyle.High:
-                    DiveLabel="VUELO ALTO"; LandingTime=.73f; DiveDuration=1.78f; break;
-                default:
-                    DiveLabel="LATERAL"; LandingTime=.65f; DiveDuration=1.48f; break;
+                DiveLabel=label;
+                LandingTime=land;
+                DiveDuration=land+recovery;
+                contactRoll=angle;
+                travel=Mathf.Clamp(gap-reach,0,2.03f);
             }
+            switch(Style)
+            {
+                case SaveStyle.Collapse: Profile("DERRUMBE",.47f,.45f,82,.78f); break;
+                case SaveStyle.Slide: Profile("RASANTE",.53f,.65f,88,1.00f); break;
+                case SaveStyle.Lateral: Profile("VUELO LATERAL",.65f,.85f,60,.78f); break;
+                case SaveStyle.FullStretch: Profile("PALOMITA",.78f,1.15f,68,.99f); break;
+                case SaveStyle.TopHand: Profile("MANO CAMBIADA",.81f,1.40f,56,.72f); break;
+                case SaveStyle.Vertical: Profile("SALTO VERTICAL",.70f,.50f,0,.12f); break;
+                case SaveStyle.Foot: Profile("PARADA CON EL PIE",.49f,.38f,0,.73f); break;
+                default: Profile("BLOQUEO EN CRUZ",.48f,.25f,0,.27f); break;
+            }
+            // Rotate around the hips. Keep the outside glove above the turf.
+            float rise=Style==SaveStyle.TopHand?.82f:Style==SaveStyle.FullStretch?.42f:.48f;
+            contactHip=grounded?.49f:Style==SaveStyle.Vertical?Mathf.Clamp(targetY-.97f,.82f,1.48f):
+                Mathf.Clamp(targetY-rise,.23f,1.58f);
             velocity=Vector3.zero;
             stepping=false;
             held=backpedalBlend=kickBlend=0;
@@ -403,37 +429,44 @@ namespace MotionKeeper3D
             return Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,age));
         }
 
-        public void Dive(Vector3 dir,float age,float dt,bool holding,float holdAge,bool rival=false)
+        public void Dive(float age,float dt,bool holding,float holdAge,bool rival=false)
         {
-            // Push off, glide on the landing side, then tuck a knee under the hips.
-            float push=Phase(age,0,.10f);
-            bool low=saveStyle==SaveStyle.Low, high=saveStyle==SaveStyle.High;
-            float extend=Phase(age,.04f,low?.24f:.31f);
-            float land=Phase(age,.42f,LandingTime);
-            // Let the landing settle before transferring weight onto a knee.
+            bool low=Style==SaveStyle.Collapse || Style==SaveStyle.Slide;
+            bool high=Style==SaveStyle.TopHand || Style==SaveStyle.FullStretch;
+            bool upright=grounded || Style==SaveStyle.Vertical;
+            float push=Phase(age,0,.09f);
+            float extend=Phase(age,.055f,ContactTime);
+            float land=Phase(age,ContactTime,LandingTime);
             float recovery=Mathf.InverseLerp(LandingTime,DiveDuration,age);
-            float kneel=Phase(recovery,high?.26f:.12f,.64f);
-            float stand=Phase(recovery,.55f,1f);
-            float side=Mathf.Abs(diveSide);
-            float speed=5.2f*push*(1-Phase(age,.13f,.63f))+.65f*land*(1-kneel);
-            Vector3 p=Position+dir*speed*dt;
+            float kneel=upright?0:Phase(recovery,high?.26f:.12f,.64f);
+            float stand=Phase(recovery,upright?.08f:.55f,1f);
+            float active=extend*(1-stand);
+            float slide=upright?0:Style==SaveStyle.Collapse?.055f:low?.31f:.22f;
+            float distance=travel*extend+slide*Phase(age,ContactTime,LandingTime+.18f);
+            float facing=rival?-1:1;
+            Vector3 p=diveOrigin+Vector3.right*(facing*diveSide*distance);
             p.x=Mathf.Clamp(p.x,-4.13f,4.13f);
-            p.z=rival ? Mathf.Clamp(p.z,.55f,12.62f) : Mathf.Clamp(p.z,-12.62f,-.55f);
             transform.position=p;
             yaw=Mathf.MoveTowardsAngle(yaw,rival?180:0,dt*720);
             transform.rotation=Quaternion.Euler(0,yaw,0);
 
-            float arc=Mathf.InverseLerp(.055f,LandingTime,age);
-            float flight=4*arc*(1-arc);
-            float lift=side>0 ? (high?1.15f:low?.025f:.53f)
-                              : (diveElevation>0?.46f:0);
-            float roll=diveSide*extend*(Mathf.Lerp(high?69:low?88:83,86,land)*(1-kneel)+14*kneel*(1-stand));
+            float roll=diveSide*extend*(Mathf.Lerp(contactRoll,upright?0:86,land)*(1-kneel)+14*kneel*(1-stand));
             float lean=12*push*(1-extend)+18*kneel*(1-stand);
             float hipY=.895f-.14f*push*(1-extend)-.34f*kneel*(1-stand);
-            if(side==0) hipY-= (diveElevation<0?.43f:.16f)*extend*(1-kneel);
+            float center=Mathf.Lerp(hipY,contactHip,extend);
+            if(upright)
+            {
+                if(!grounded) center=Mathf.Lerp(center,.73f,land);
+                hipY=Mathf.Lerp(Mathf.Min(center,.895f),.895f,stand);
+                center=Mathf.Lerp(center,.895f,stand);
+            }
+            else
+            {
+                center=Mathf.Lerp(center,.23f,land);
+                center=Mathf.Lerp(center,hipY,kneel);
+            }
             visual.localRotation=Quaternion.Euler(lean,0,-roll);
-            float floor=.23f*Mathf.Sin(Mathf.Abs(roll)*Mathf.Deg2Rad);
-            visual.localPosition=Vector3.up*(floor+lift*flight);
+            visual.localPosition=Vector3.up*center-visual.localRotation*(Vector3.up*hipY);
             hips.localPosition=new Vector3(0,hipY,0);
             chest.localPosition=new Vector3(0,hipY+.34f,0);
             head.localPosition=new Vector3(0,hipY+.72f,0);
@@ -445,34 +478,61 @@ namespace MotionKeeper3D
                 if(high) tuck=leg==diveSide ? .08f : .37f;
                 Vector3 planted=new Vector3(leg*.14f,.065f,0);
                 Vector3 trailing=new Vector3(leg*.14f,.08f+tuck,-tuck);
-                Vector3 foot=Vector3.Lerp(planted,trailing,side*extend*(1-kneel));
+                if(grounded)
+                {
+                    bool strike=Style==SaveStyle.Foot && leg==diveSide;
+                    float spread=strike ? Mathf.Clamp(gap-travel,.32f,.78f) :
+                        Style==SaveStyle.Cross ? (leg==diveSide?.66f:.38f) : .28f;
+                    if(Style==SaveStyle.Cross && leg!=diveSide && targetY<.52f)
+                        return Vector3.Lerp(planted,new Vector3(-leg*.09f,.08f,.18f),active);
+                    return Vector3.Lerp(planted,new Vector3(leg*spread,strike?Mathf.Max(.085f,targetY):.07f,
+                        strike?.19f:leg==diveSide?.12f:-.17f),active);
+                }
+                if(upright) return planted+new Vector3(leg*.08f,.12f,-.18f)*extend*(1-land);
+                if(Style==SaveStyle.Collapse) trailing=new Vector3(leg*.12f,.38f,-.28f);
+                Vector3 foot=Vector3.Lerp(planted,trailing,extend*(1-kneel));
                 foot.z+=(leg==diveSide?-.31f:.19f)*kneel*(1-stand);
                 return foot;
             }
-            Leg(-1,Ankle(-1),hipY,lUpper,lLower,lBoot);
-            Leg(1,Ankle(1),hipY,rUpper,rLower,rBoot);
+            Vector3 AboveTurf(Vector3 point,float floor)
+            {
+                Vector3 world=visual.TransformPoint(point);
+                if(world.y>=floor) return point;
+                world.y=floor;
+                return visual.InverseTransformPoint(world);
+            }
+            Leg(-1,AboveTurf(Ankle(-1),.065f),hipY,lUpper,lLower,lBoot);
+            Leg(1,AboveTurf(Ankle(1),.065f),hipY,rUpper,rLower,rBoot);
 
             // Close both gloves around the ball, then draw it into the chest.
             float gather=holding ? Phase(holdAge,0,.28f) : 0;
             float reach=Phase(age,0,low?.15f:.21f);
-            float height=side>0 || diveElevation>0 ? .99f : diveElevation<0 ? -.15f : .36f;
+            // Aim in the rotated torso frame. Arm length is constrained by Arms().
+            Vector3 aim=Quaternion.Inverse(Quaternion.Euler(0,0,-diveSide*contactRoll))*
+                new Vector3(diveSide*(gap-travel),targetY-contactHip,.25f);
             Vector3 Hand(int arm,Vector3 start)
             {
-                Vector3 stretched=new Vector3(arm*.115f,hipY+height,.23f);
-                if(high && arm==-diveSide) stretched=new Vector3(arm*.22f,hipY+1.06f,.18f);
-                if(low) stretched=new Vector3(arm*.10f,hipY+(arm==diveSide?1.01f:.87f),.26f);
-                if(side==0 && diveElevation<=0) stretched.z=.38f;
+                Vector3 stretched=Vector3.up*hipY+aim+Vector3.right*(arm*.094f);
+                bool near=arm==diveSide;
+                if(Style==SaveStyle.TopHand)
+                    stretched=near ? new Vector3(arm*.38f,hipY+.48f,.24f) : Vector3.up*hipY+aim;
+                if(Style==SaveStyle.FullStretch && !near)
+                    stretched=new Vector3(arm*.23f,hipY+.81f,.19f);
+                if(Style==SaveStyle.Foot)
+                    stretched=new Vector3(arm*.56f,hipY+(near?.32f:.68f),.18f);
+                if(Style==SaveStyle.Cross)
+                    stretched=new Vector3(arm*.63f,hipY+(near?.52f:.39f),.27f);
                 Vector3 protect=new Vector3(arm*.105f,hipY+.35f,.29f);
                 Vector3 rest=new Vector3(arm*.27f,hipY+.17f,.20f);
                 Vector3 carry=new Vector3(arm*.105f,hipY+.25f,.30f);
                 Vector3 hand=Vector3.Lerp(start,stretched,reach);
                 hand=Vector3.Lerp(hand,rest,Phase(age,LandingTime-.07f,DiveDuration-.1f));
-                if(arm==diveSide && !holding)
+                if(!upright && arm==diveSide && !holding)
                 {
                     float brace=Phase(recovery,.08f,.46f)*(1-Phase(recovery,.54f,.86f));
                     hand=Vector3.Lerp(hand,new Vector3(arm*.32f,hipY-.01f,.19f),brace);
                 }
-                return Vector3.Lerp(hand,Vector3.Lerp(protect,carry,stand),gather);
+                return AboveTurf(Vector3.Lerp(hand,Vector3.Lerp(protect,carry,stand),gather),.08f);
             }
             Arms(Hand(-1,diveLeftHand),Hand(1,diveRightHand),hipY);
             Vector3 center=(lHand.localPosition+rHand.localPosition)*.5f+Vector3.forward*.025f;
@@ -494,8 +554,26 @@ namespace MotionKeeper3D
             grab=false;
             Vector3 local=transform.InverseTransformPoint(p);
             if(!inDive&&p.y<.50f&&speed<5.8f&&Mathf.Abs(local.z)<.66f&&Mathf.Abs(local.x)<.63f){grab=true;return true;}
+            if(inDive && grounded)
+            {
+                // A shin or boot always parries. Never transfer a kick to the gloves.
+                bool LegHit(Transform shin,Transform boot)
+                {
+                    Vector3 knee=shin.TransformPoint(Vector3.down);
+                    Vector3 segment=boot.position-knee;
+                    float t=Mathf.Clamp01(Vector3.Dot(p-knee,segment)/Mathf.Max(.001f,segment.sqrMagnitude));
+                    return Vector3.Distance(p,knee+segment*t)<.21f;
+                }
+                if(LegHit(lLower,lBoot) || LegHit(rLower,rBoot)) return true;
+                if(Style==SaveStyle.Cross && Vector3.Distance(p,hips.position)<.33f) return true;
+            }
             float gloveDistance=Mathf.Min(Vector3.Distance(p,lHand.position),Vector3.Distance(p,rHand.position));
-            if(gloveDistance<(assist ? .40f : .28f)){grab=(grabCommand||inDive)&&speed<22f;return true;}
+            if(gloveDistance<(assist ? .40f : .28f))
+            {
+                bool parry=inDive && (Style==SaveStyle.TopHand || grounded);
+                grab=!parry && (grabCommand||inDive) && speed<22f;
+                return true;
+            }
             if(assist && inDive)
             {
                 // A ball brushing the outstretched arms can still be parried.

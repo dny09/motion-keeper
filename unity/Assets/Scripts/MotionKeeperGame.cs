@@ -21,7 +21,7 @@ namespace MotionKeeper3D
         private bool charging, kicking, finished;
         private float kickPower, lastSpeed;
         private int kickTechnique, kickCol, kickRow;
-        private Vector3 moveInput, previousBall, diveVector;
+        private Vector3 moveInput, previousBall;
         private Vector3 touchMoveInput;
         private bool touchMode, touchShootPressed, touchShootReleased;
         private CameraView cameraView;
@@ -35,7 +35,7 @@ namespace MotionKeeper3D
         private float gesturePower;
         private int bufferedSave=-1;
         private const float ReactionSpeed=.60f;
-        private const float DiveLead=.42f;
+        private const float DiveLead=KeeperRig.ContactTime;
         private bool followSaveHint;
         private float diveRate=1f;
         private string notice = "";
@@ -153,7 +153,7 @@ namespace MotionKeeper3D
         int saveZone = -1;
         int touchSave = -1;
         bool tapAssist;
-        float grabUntil, saveETA, saveOffset;
+        float grabUntil, saveETA, saveOffset, saveX, saveHeight;
 
         // Predict the crossing at the defender, not the intended target at the goal.
         int PredictSave()
@@ -161,6 +161,8 @@ namespace MotionKeeper3D
             if(!Defending || owner!=Possession.Free || diveAge>0 || finished) return -1;
             if(!PredictCrossing(player.Position.z+.25f,-1,out Vector3 hit,out saveETA)) return -1;
             float dx=hit.x-player.Position.x;
+            saveX=dx;
+            saveHeight=hit.y;
             saveOffset=Mathf.Abs(dx);
             int column=dx<-.43f ? 0 : dx>.43f ? 2 : 1;
             int row=hit.y>1.40f ? 0 : hit.y<.72f ? 2 : 1;
@@ -523,7 +525,7 @@ namespace MotionKeeper3D
                             // A sideways swipe chooses the side. Match the shot height
                             // automatically, keeping manual diagonal choices intact.
                             if(sameSide && chosen/3==1) chosen=saveZone;
-                            if(chosen==4) grabUntil=Time.time+.60f;
+                            if(chosen==4 && (!sameSide || (holdAge+saveETA>.60f && ball.linearVelocity.magnitude<18))) grabUntil=Time.time+.60f;
                             else StartDive(chosen%3-1,1-chosen/3);
                         }
                     }
@@ -543,15 +545,13 @@ namespace MotionKeeper3D
 
         void StartDive(int direction, int height)
         {
-            // Scale the push only when the selected side matches the incoming shot.
-            float push=1;
-            if(direction!=0 && saveZone>=0 && saveZone%3-1==direction)
-                push=Mathf.Clamp((saveOffset-1.8f)/1.55f,.08f,1f);
-            diveRate=saveZone>=0 && saveZone%3-1==direction ?
-                Mathf.Clamp(DiveLead/Mathf.Max(.1f,saveETA),1f,1.6f) : 1f;
+            bool aligned=saveZone>=0 && saveZone%3-1==direction;
+            float offset=aligned?saveX:direction*2.55f;
+            float target=aligned && height==1-saveZone/3 ? saveHeight : 1.12f+height*.89f;
+            diveRate=aligned ? Mathf.Clamp(DiveLead/Mathf.Max(.1f,saveETA),1f,1.6f) : 1f;
             saveZone=bufferedSave=-1;
-            diveVector=new Vector3(direction*push,0,direction==0?.5f:.12f);
-            diveAge=.001f; player.BeginDive(direction,height);
+            diveAge=.001f;
+            player.BeginDive(offset,target,ball.linearVelocity.magnitude,aligned?holdAge+saveETA:1f);
         }
 
         void FixedUpdate()
@@ -569,7 +569,7 @@ namespace MotionKeeper3D
             {
                 float diveStep=diveAge<DiveLead ? dt*diveRate : dt;
                 diveAge+=diveStep;
-                player.Dive(diveVector,diveAge,diveStep,holding,holdAge);
+                player.Dive(diveAge,diveStep,holding,holdAge);
                 if (diveAge>=player.DiveDuration) { diveAge=0; player.EndDive(); }
             }
             if (owner==Possession.Goal)
@@ -705,7 +705,7 @@ namespace MotionKeeper3D
 
         float rivalDiveAge, rivalRelease, rivalPower, rivalReadDelay, rivalError;
         int rivalStyle;
-        Vector3 rivalDiveVector;
+        float rivalDiveRate=1f;
 
         void RivalShot()
         {
@@ -727,8 +727,9 @@ namespace MotionKeeper3D
             bool holding=owner==Possession.Rival;
             if(rivalDiveAge>0)
             {
-                rivalDiveAge+=dt;
-                rival.Dive(rivalDiveVector,rivalDiveAge,dt,holding,holdAge,true);
+                float step=rivalDiveAge<DiveLead ? dt*rivalDiveRate : dt;
+                rivalDiveAge+=step;
+                rival.Dive(rivalDiveAge,step,holding,holdAge,true);
                 if(rivalDiveAge>=rival.DiveDuration)
                 {
                     rival.EndDive();
@@ -748,18 +749,14 @@ namespace MotionKeeper3D
                     float dx=hit.x+rivalError-p.x;
                     float gap=Mathf.Abs(dx);
                     target=new Vector3(Mathf.Clamp(hit.x+rivalError,-3.8f,3.8f),0,p.z);
-                    if(eta<.45f && eta>.13f && gap<3.65f && hit.y<2.8f)
+                    bool canCatch=gap<=.43f && hit.y>=.72f && hit.y<=1.4f &&
+                        holdAge+eta>.60f && ball.linearVelocity.magnitude<18;
+                    if(eta<=DiveLead && eta>.13f && gap<3.65f && hit.y<2.8f && !canCatch)
                     {
-                        int height=hit.y>1.4f ? 1 : hit.y<.72f ? -1 : 0;
-                        int dir=gap>.95f ? (int)Mathf.Sign(dx) : 0;
-                        if(dir!=0 || height!=0)
-                        {
-                            float push=Mathf.Clamp((gap-1.8f)/1.55f,.08f,1);
-                            rivalDiveVector=new Vector3(dir*push,0,dir==0?-.5f:-.12f);
-                            rival.BeginDive(-dir,height);
-                            rivalDiveAge=.001f;
-                            return;
-                        }
+                        rivalDiveRate=Mathf.Clamp(DiveLead/eta,1f,1.6f);
+                        rival.BeginDive(-dx,hit.y,ball.linearVelocity.magnitude,holdAge+eta);
+                        rivalDiveAge=.001f;
+                        return;
                     }
                 }
                 else if(ball.position.z>0 && (ball.linearVelocity.sqrMagnitude<36 || ball.position.z>p.z))

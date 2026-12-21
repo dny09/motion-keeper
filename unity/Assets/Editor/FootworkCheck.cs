@@ -1,4 +1,5 @@
 using UnityEngine;
+using Style = MotionKeeper3D.KeeperRig.SaveStyle;
 
 namespace MotionKeeper3D
 {
@@ -10,11 +11,44 @@ namespace MotionKeeper3D
             if(!ok) throw new System.InvalidOperationException("Footwork: "+message);
         }
 
+        static void CheckSaves(KeeperRig rig,bool rival)
+        {
+            float facing=rival?-1:1;
+            Vector3 origin=Vector3.back*(facing*10);
+            void Shot(Style style,float offset,float height,float speed,float flight)
+            {
+                foreach(int side in new[]{-1,1})
+                {
+                    rig.ResetAt(origin,rival?180:0);
+                    rig.BeginDive(side*offset,height,speed,flight);
+                    Check(rig.Style==style,"selection "+style);
+                    for(int i=1;i<=42;i++) rig.Dive(i*.01f,.01f,false,0,rival);
+                    Vector3 hit=origin+new Vector3(side*offset*facing,height,.25f*facing);
+                    Check(rig.TryReach(hit,speed,true,true,out bool grab), "contact "+style);
+                    if(style==Style.Foot || style==Style.TopHand) Check(!grab,"parry "+style);
+                    for(int i=43;i<=Mathf.CeilToInt(rig.DiveDuration*100);i++)
+                        rig.Dive(i*.01f,.01f,grab,i*.01f-KeeperRig.ContactTime,rival);
+                    rig.EndDive();
+                    Check(Mathf.Abs(rig.Position.x)<=4.13f && rig.Grip.y>.7f,"recovery "+style);
+                }
+            }
+            Shot(Style.Collapse,.85f,.22f,13,1);
+            Shot(Style.Slide,2.35f,.13f,18,1);
+            Shot(Style.Lateral,1.60f,1.1f,16,1);
+            Shot(Style.FullStretch,2.78f,1.35f,21,1);
+            Shot(Style.TopHand,2.45f,2.1f,19,1);
+            Shot(Style.Cross,.12f,.88f,21,.45f);
+            Shot(Style.Foot,.85f,.22f,20,1);
+            Shot(Style.Vertical,.14f,2.2f,17,1);
+        }
+
         public static void Run()
         {
             KeeperRig rig=KeeperRig.Create("Footwork test",Color.white,Color.black);
             try
             {
+                CheckSaves(rig,false);
+                CheckSaves(rig,true);
                 Transform visual=rig.transform.Find("Articulated 3D rig");
                 Transform left=visual.Find("Bota L"), right=visual.Find("Bota R");
                 foreach(int side in new[]{-1,1})
