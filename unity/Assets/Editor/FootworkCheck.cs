@@ -42,8 +42,28 @@ namespace MotionKeeper3D
             Shot(Style.Vertical,.14f,2.2f,17,1);
         }
 
+        static void CheckAssists()
+        {
+            Check(MotionKeeperGame.ReactionScale(0,1.2f,true)==.45f,"extended reaction");
+            Check(MotionKeeperGame.ReactionScale(1,1,true)==.60f,"normal reaction");
+            Check(MotionKeeperGame.ReactionScale(2,.3f,true)==1,"full speed");
+            Check(MotionKeeperGame.ReactionScale(0,.7f,false)==1,"release slow motion");
+            Check(MotionKeeperGame.ResolveSave(3,2,false,.9f)==-1,"wait for correction");
+            Check(MotionKeeperGame.ResolveSave(5,2,false,.4f)==2,"correct side and follow height");
+            Check(MotionKeeperGame.ResolveSave(8,2,false,.4f)==8,"respect manual diagonal");
+            Check(MotionKeeperGame.ResolveSave(3,2,true,.4f)==2,"tap follows deflection");
+            Check(MotionKeeperGame.RecoveryStep(.4f,.6f,true,.01f)==.01f,"finish landing");
+            Check(MotionKeeperGame.RecoveryStep(.7f,.6f,true,.01f)>.01f,"quick recovery");
+            Vector3 keeper=Vector3.back*6;
+            Vector3 chase=MotionKeeperGame.ChaseRebound(keeper,keeper+Vector3.right,Vector3.forward);
+            Check(chase.x>0 && chase.z>0 && chase.magnitude<=1.001f,"lead a loose ball");
+            Check(MotionKeeperGame.ChaseRebound(keeper,Vector3.back*.5f,Vector3.zero)==Vector3.zero,"limit pursuit");
+            Check(MotionKeeperGame.ChaseRebound(Vector3.back,Vector3.forward,Vector3.zero)==Vector3.zero,"respect halfway line");
+        }
+
         public static void Run()
         {
+            CheckAssists();
             KeeperRig rig=KeeperRig.Create("Footwork test",Color.white,Color.black);
             try
             {

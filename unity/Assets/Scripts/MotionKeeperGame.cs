@@ -34,7 +34,6 @@ namespace MotionKeeper3D
         private bool gestureAttack, gestureUsed;
         private float gesturePower;
         private int bufferedSave=-1;
-        private const float ReactionSpeed=.60f;
         private const float DiveLead=KeeperRig.ContactTime;
         private bool followSaveHint;
         private float diveRate=1f;
@@ -103,6 +102,7 @@ namespace MotionKeeper3D
 
         void SetOwner(Possession next,bool caught=false)
         {
+            ClearRebound();
             saveZone=-1; grabUntil=0;
             touchShootFinger=-1;
             bufferedSave=-1;
@@ -206,9 +206,21 @@ namespace MotionKeeper3D
 
         void DrawSaveHint(float width,float height,Color lime,Color ink)
         {
+            if(CanRecover || (pursuit>0 && saveZone<0))
+            {
+                Rect rebound=new Rect(width*.5f-150,height-88,300,64);
+                TouchLayout.Round(rebound,CanRecover?lime:ink,16);
+                GUI.color=CanRecover?ink:lime;
+                GUI.Label(rebound,CanRecover ? (touchMode?"TOCA PARA IR AL REBOTE":"ESPACIO  ·  IR AL REBOTE") :
+                    (quickRise?"LEVANTÁNDOSE":"A POR EL REBOTE"),selectedStyle);
+                GUI.color=Color.white;
+                if(CanRecover) Panel(new Rect(rebound.x+15,rebound.y+53,270*reboundWindow/1.1f,4),ink);
+                return;
+            }
             if(diveAge>0)
             {
                 float remaining=Mathf.Max(0,player.DiveDuration-diveAge);
+                if(quickRise && diveAge>=player.LandingTime) remaining/=RiseRate;
                 float recovery=Mathf.InverseLerp(player.LandingTime,player.DiveDuration,diveAge);
                 Rect badge=new Rect(width*.5f-118,height-74,236,50);
                 TouchLayout.Round(badge,ink,14);
@@ -223,16 +235,16 @@ namespace MotionKeeper3D
             string side=saveZone%3==0 ? "IZQUIERDA" : saveZone%3==2 ? "DERECHA" : "CENTRO";
             string level=saveZone<3 ? "ALTO" : saveZone<6 ? "MEDIO" : "BAJO";
             string action=saveZone==4 ? "ATRAPA" : side+"  /  "+level;
-            bool ready=bufferedSave<0 && Time.time>=grabUntil;
-            string cue=ready ? "ATAJA" : "LISTO";
-            string key=ready ? (touchMode ? "TOCA" : "ESPACIO") : "OK";
+            bool ready=NeedsCorrection || (bufferedSave<0 && Time.time>=grabUntil);
+            string cue=NeedsCorrection ? "CORRIGE" : ready ? "ATAJA" : "LISTO";
+            string key=ready || NeedsCorrection ? (touchMode ? "TOCA" : "ESPACIO") : "OK";
             Rect box=new Rect(width*.5f-150,height-88,300,64);
             TouchLayout.Round(box,ink,16);
             for(int i=0;i<9;i++)
                 TouchLayout.Disc(new Vector2(box.x+17+i%3*16,box.y+16+i/3*16),
                     i==saveZone?7:3,i==saveZone?lime:Color.gray);
             GUI.Label(new Rect(box.x+55,box.y+6,156,26),action,selectedStyle);
-            GUI.color=ready ? lime : Color.white;
+            GUI.color=NeedsCorrection ? new Color(1,.61f,.24f) : ready ? lime : Color.white;
             GUI.Label(new Rect(box.x+55,box.y+30,156,26),cue,selectedStyle);
             GUI.color=Color.white;
             Rect button=new Rect(box.x+211,box.y+9,80,46);
@@ -240,6 +252,8 @@ namespace MotionKeeper3D
             GUI.color=ink;
             GUI.Label(button,key,selectedStyle);
             GUI.color=Color.white;
+            if(bufferedSave>=0)
+                Panel(new Rect(box.x+16,box.yMax-5,268*Mathf.Clamp01((saveETA-DiveLead)/(1.6f-DiveLead)),3),lime);
         }
 
         // Only a finger that starts on the open pitch can adjust elevation.
@@ -296,12 +310,18 @@ namespace MotionKeeper3D
                 Vector2 pos = layout.Position(finger);
                 if (finger.phase == TouchPhase.Began)
                 {
-                    if (saveZone>=0 && new Rect(layout.width*.5f-150,layout.height-88,300,64).Contains(pos))
+                    bool onButton=Vector2.Distance(pos,layout.Shot)<=TouchLayout.ShotRadius;
+                    bool onHint=new Rect(layout.width*.5f-150,layout.height-88,300,64).Contains(pos);
+                    if(CanRecover && (onHint || onButton || actionArea.Contains(pos)))
+                    {
+                        reboundTap=true;
+                        continue;
+                    }
+                    if (saveZone>=0 && onHint)
                     {
                         touchSave=saveZone;
                         tapAssist=true;
                     }
-                    bool onButton=Vector2.Distance(pos,layout.Shot)<=TouchLayout.ShotRadius;
                     if (touchShootFinger<0 && diveAge<=0 && !kicking && (owner!=Possession.Player || recoveryTimer<=0) &&
                         (owner==Possession.Player || (Defending && owner==Possession.Free)) &&
                         (onButton || actionArea.Contains(pos)) && touchSave<0)
@@ -344,9 +364,10 @@ namespace MotionKeeper3D
                     }
                     touchShootReleased=released;
                 }
-                else if(!gestureUsed && (length>=40 || released))
+                else if(diveAge<=0 && ((!gestureUsed && (length>=40 || released)) ||
+                    (gestureUsed && bufferedSave>=0 && length>=40 && GestureZone(gestureDelta)!=bufferedSave)))
                 {
-                    // A flick commits before lift-off. A tap uses the current save hint.
+                    // A second direction can replace the first until takeoff.
                     tapAssist=length<18 && saveZone>=0;
                     touchSave=length>=18 ? GestureZone(gestureDelta) : saveZone;
                     if(touchSave<0) touchSave=4;
@@ -401,12 +422,13 @@ namespace MotionKeeper3D
             float power = charging ? Mathf.Max(charge,gesturePower) : kicking ? kickPower : 0;
             Vector2 shot = layout.Shot;
             bool attack = owner==Possession.Player;
-            bool prompt=saveZone>=0 && bufferedSave<0 && Time.time>=grabUntil;
+            bool prompt=CanRecover || NeedsCorrection || (saveZone>=0 && bufferedSave<0 && Time.time>=grabUntil);
             TouchLayout.Disc(shot,TouchLayout.ShotRadius,lime);
             TouchLayout.Disc(shot,TouchLayout.ShotRadius-5,charging || prompt ? lime : ink);
             GUI.color = charging || prompt ? ink : Color.white;
             GUI.Label(new Rect(shot.x-78,shot.y-45,156,90), charging ? "SUELTA\n"+Mathf.RoundToInt(power*100)+"%" :
-                diveAge>0 ? (attack ? "BALÓN SEGURO" : player.DiveLabel) :
+                CanRecover ? "TOCA PARA\nRECUPERAR" : NeedsCorrection ? "CORRIGE\nO TOCA" :
+                pursuit>0 && saveZone<0 ? "REBOTE" : diveAge>0 ? (attack ? "BALÓN SEGURO" : player.DiveLabel) :
                 prompt ? "TOCA PARA\nATAJAR" : saveZone>=0 ? "LISTO" :
                 attack ? "DESLIZA\nY SUELTA" : "DESLIZA\nPARA ATAJAR",mobileText);
             GUI.color = Color.white;
@@ -452,8 +474,9 @@ namespace MotionKeeper3D
             if(sessionOpen) return;
             saveZone=PredictSave();
             // Give the player extra real time without changing the shot's physics.
-            bool reacting=saveZone>=0 && bufferedSave<0 && Time.time>=grabUntil;
-            Time.timeScale=reacting && saveETA<=1.1f ? ReactionSpeed : 1f;
+            bool reacting=saveZone>=0 && (bufferedSave<0 || NeedsCorrection) && Time.time>=grabUntil;
+            Time.timeScale=ReactionScale(reactionMode,saveETA,reacting);
+            reboundTap=false;
             if(Input.touchCount>0)touchMode=true;
             if (touchMode) ReadTouchControls();
             if(sessionOpen) return;
@@ -478,6 +501,12 @@ namespace MotionKeeper3D
                     moveInput=Vector3.ClampMagnitude(right*moveInput.x+up*moveInput.z,1);
             }
             for (int i=0;i<4;i++) if (Input.GetKeyDown(techKeys[i])) technique=i;
+            if(CanRecover && (reboundTap || Input.GetKeyDown(KeyCode.Space) || padPressed))
+            {
+                RequestRecovery();
+                UpdateCamera(false);
+                return;
+            }
             if (owner == Possession.Player && diveAge<=0 && !kicking && recoveryTimer<=0)
             {
                 for (int i=0;i<9;i++) if (Input.GetKeyDown(aimKeys[i])) { aimCol=i%3; aimRow=i/3; }
@@ -516,15 +545,11 @@ namespace MotionKeeper3D
                     if(saveZone<0 && zone<0) bufferedSave=-1;
                     else
                     {
-                        if(followSaveHint && saveZone>=0) bufferedSave=saveZone;
-                        bool sameSide=saveZone>=0 && bufferedSave%3==saveZone%3;
-                        if(!sameSide || saveETA<=DiveLead)
+                        int chosen=ResolveSave(bufferedSave,saveZone,followSaveHint,saveETA);
+                        if(chosen>=0)
                         {
-                            int chosen=bufferedSave;
+                            bool sameSide=saveZone>=0 && chosen%3==saveZone%3;
                             bufferedSave=-1;
-                            // A sideways swipe chooses the side. Match the shot height
-                            // automatically, keeping manual diagonal choices intact.
-                            if(sameSide && chosen/3==1) chosen=saveZone;
                             if(chosen==4 && (!sameSide || (holdAge+saveETA>.60f && ball.linearVelocity.magnitude<18))) grabUntil=Time.time+.60f;
                             else StartDive(chosen%3-1,1-chosen/3);
                         }
@@ -550,6 +575,7 @@ namespace MotionKeeper3D
             float target=aligned && height==1-saveZone/3 ? saveHeight : 1.12f+height*.89f;
             diveRate=aligned ? Mathf.Clamp(DiveLead/Mathf.Max(.1f,saveETA),1f,1.6f) : 1f;
             saveZone=bufferedSave=-1;
+            ClearRebound();
             diveAge=.001f;
             player.BeginDive(offset,target,ball.linearVelocity.magnitude,aligned?holdAge+saveETA:1f);
         }
@@ -562,15 +588,18 @@ namespace MotionKeeper3D
             float dt=Time.fixedDeltaTime;
             catchCooldown=Mathf.Max(0,catchCooldown-dt);
             recoveryTimer=Mathf.Max(0,recoveryTimer-dt);
+            reboundWindow=Mathf.Max(0,reboundWindow-dt);
+            if(pursuit>0 && (moveInput.sqrMagnitude>.04f || saveZone>=0 || ball.position.z>=0)) pursuit=0;
             holdAge+=dt;
             bool holding=owner==Possession.Player;
             bool animating=diveAge>0;
             if (animating)
             {
                 float diveStep=diveAge<DiveLead ? dt*diveRate : dt;
+                diveStep=RecoveryStep(diveAge,player.LandingTime,quickRise,diveStep);
                 diveAge+=diveStep;
                 player.Dive(diveAge,diveStep,holding,holdAge);
-                if (diveAge>=player.DiveDuration) { diveAge=0; player.EndDive(); }
+                if (diveAge>=player.DiveDuration) { diveAge=0; quickRise=false; player.EndDive(); }
             }
             if (owner==Possession.Goal)
             {
@@ -588,6 +617,12 @@ namespace MotionKeeper3D
             if (!animating)
             {
                 Vector3 movement=kicking?moveInput*.42f:recoveryTimer>0?moveInput*.55f:moveInput;
+                if(pursuit>0)
+                {
+                    pursuit=Mathf.Max(0,pursuit-dt);
+                    movement=ChaseRebound(player.Position,ball.position,ball.linearVelocity);
+                    if(movement==Vector3.zero) pursuit=0;
+                }
                 if(bufferedSave>=0 && followSaveHint && saveZone>=0 && saveOffset>2.8f && movement.sqrMagnitude<.01f)
                     movement=Vector3.right*(saveZone%3-1);
                 float shotIn=owner==Possession.Setup && tracking!=1 && tracking!=2 ? resetTimer :
@@ -671,7 +706,7 @@ namespace MotionKeeper3D
             if (catchCooldown<=0)
             {
                 float speed=ball.linearVelocity.magnitude;
-                if (player.TryReach(p,speed,Input.GetKey(KeyCode.S)||Time.time<grabUntil,diveAge>0,out bool grab,Defending && (diveAge>0 || Time.time<grabUntil)))
+                if (player.TryReach(p,speed,Input.GetKey(KeyCode.S)||Time.time<grabUntil||pursuit>0,diveAge>0,out bool grab,Defending && (diveAge>0 || Time.time<grabUntil)))
                 {
                     if(mode==Mode.Duel && p.z<0 && ball.linearVelocity.z<0 && !touched)
                     {
@@ -779,6 +814,7 @@ namespace MotionKeeper3D
         void Score(string msg)
         {
             PlayCue(msg=="¡ATAJADA!" ? 1 : 2);
+            ClearRebound();
             owner=Possession.Goal;
             notice=msg;
             resetTimer=1.15f;
@@ -791,8 +827,18 @@ namespace MotionKeeper3D
             Vector3 away=ball.position-(keeper.Position+Vector3.up*.9f);
             away.y=Mathf.Max(.18f,away.y); away.z=ours?Mathf.Abs(away.z)+.25f:-Mathf.Abs(away.z)-.25f;
             PlayCue(3);
-            ball.linearVelocity=away.normalized*Mathf.Clamp(ball.linearVelocity.magnitude*.56f,3,15);
+            // Compact blocks absorb more pace, leaving a playable second ball.
+            bool compact=mode==Mode.Duel && (ours?diveAge:rivalDiveAge)>0 &&
+                (keeper.Style==KeeperRig.SaveStyle.Cross || keeper.Style==KeeperRig.SaveStyle.Collapse);
+            float retention=compact?.22f:.56f;
+            ball.linearVelocity=away.normalized*Mathf.Clamp(ball.linearVelocity.magnitude*retention,3,15);
             catchCooldown=.23f;
+            if(!ours) ClearRebound();
+            else if(mode==Mode.Duel)
+            {
+                reboundWindow=1.1f;
+                pursuit=0;
+            }
         }
 
         Vector3 AimTarget(int col,int row,bool ours) => new Vector3((col-1)*2.85f, 2.08f-row*.87f, ours?HalfLength:-HalfLength);

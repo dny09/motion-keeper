@@ -13,6 +13,7 @@ namespace MotionKeeper3D
 
         void InitSession()
         {
+            reactionMode=Mathf.Clamp(PlayerPrefs.GetInt("mk3d.reaction",0),0,2);
             sound=PlayerPrefs.GetInt("mk3d.sound",1)!=0;
             deadZone=PlayerPrefs.GetFloat("mk3d.deadZone",.18f);
             matchCamera.gameObject.AddComponent<AudioListener>();
@@ -90,7 +91,14 @@ namespace MotionKeeper3D
                 GUI.color=Color.white;
                 return clicked;
             }
-            GUI.Label(new Rect(x,y+3,744,40),"MOTION KEEPER   /   SESIÓN",titleStyle);
+            GUI.Label(new Rect(x,y+3,392,40),"MOTION KEEPER   /   SESIÓN",titleStyle);
+            if(Button(406,-4,338,"REACCIÓN   ·   "+reactionLabels[reactionMode]))
+            {
+                reactionMode=(reactionMode+1)%reactionLabels.Length;
+                Debug.Log("Reaction preset "+reactionMode);
+                PlayerPrefs.SetInt("mk3d.reaction",reactionMode);
+                PlayerPrefs.Save();
+            }
             Heading("ENTRENAMIENTO",53);
             for(int i=0;i<4;i++)
                 if(Button(188*i,82,180,modes[i],nextMode==i))
