@@ -30,7 +30,13 @@ En WebGL, activa el mando pulsando un botón. Usa la palanca izquierda para move
 
 ### Ayuda al defensor
 
-En GK vs GK, la jugada baja al 60 % de velocidad durante el último tramo de un tiro hacia ti, hasta que respondas. Cuando aparezca **ATAJA**, toca el aviso, da un toque al círculo derecho o pulsa **Espacio**. **LISTO** confirma que el portero preparó la atajada. Él calcula cuándo lanzarse y, si sueltas el joystick, puede dar un paso para acercarse. Los tiros fuera de alcance todavía pueden entrar.
+En **Sesión → Reacción** puedes cambiar la ayuda sin reiniciar la partida. Pulsa **Volver** para continuar. **Más tiempo** (predeterminado) baja la velocidad al 45 % durante los últimos 1.25 segundos de trayectoria. **Normal** conserva el 60 % durante los últimos 1.1 segundos. **Sin pausa** mantiene la velocidad real. La ayuda se desactiva al confirmar una respuesta compatible y la opción se guarda en el dispositivo.
+
+Antes del despegue, **Corrige** indica que tu elección y el tiro no coinciden. Cambia el gesto, vuelve a deslizar o toca el aviso para seguir la trayectoria. La barra indica el tiempo restante para cambiar de decisión.
+
+En GK vs GK, después de un desvío cercano, toca **Recuperar** o pulsa **Espacio** en los siguientes 1.1 segundos. El portero completa la caída, se levanta más rápido y busca el balón suelto si sigue a menos de cinco metros en tu campo. Mover el joystick cancela la persecución. La posesión depende del contacto con el balón.
+
+Cuando aparezca **ATAJA**, toca el aviso, da un toque al círculo derecho o pulsa **Espacio**. **LISTO** confirma que el portero preparó la atajada. Él calcula cuándo lanzarse y, si sueltas el joystick, puede dar un paso para acercarse. Los tiros fuera de alcance todavía pueden entrar.
 
 Para controlar la dirección, desliza a izquierda o derecha y el portero ajustará la altura si aciertas el lado. También puedes elegir una diagonal o usar la cuadrícula de teclas.
 

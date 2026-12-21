@@ -10,9 +10,12 @@ async function check() {
   try {
     const page = await browser.newPage({hasTouch: true, viewport: {width: 1000, height: 625}});
     const results = new Set();
+    const presets = [];
     let failure;
     page.on('pageerror', error => { failure = error.message; });
     page.on('console', message => {
+      const preset = message.text().match(/Reaction preset ([012])/);
+      if (preset) presets.push(preset[1]);
       const result = message.text().match(/Training (FreeKick|Machine) 1\/18/);
       if (result) results.add(result[1]);
       if (/Exception:|RuntimeError:|Aborted\(/.test(message.text())) {
@@ -50,6 +53,11 @@ async function check() {
         const left=box.width/scale/2-372, top=box.height/scale/2-264;
         for (const [mode, offset] of [['FreeKick',376], ['Machine',564]]) {
           await tap(80,40);
+          if (mode==='FreeKick') {
+            for (let i=0;i<3;i++) await tap(left+570,top+23);
+            if (presets.join('')!=='120') throw new Error('Touch reaction presets failed: '+presets.join(''));
+            console.log('::notice::All three reaction presets selected by touch');
+          }
           await tap(left+offset+90,top+109);
           await tap(left+494,top+478);
           for (let i=0; i<36 && !results.has(mode) && !failure; i++) await page.waitForTimeout(1000);
