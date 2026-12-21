@@ -9,5 +9,6 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/dny09/motion-keeper/actions/jobs/156463172716/logs > /tmp/log
-          grep -Ei 'Footwork:|error CS[0-9]|InvalidOperationException|NullReferenceException|error building player' /tmp/log | cut -c1-240 | head -15 | sed 's/^/::notice::/'
+          curl -sSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/dny09/motion-keeper/actions/runs/50705222501/logs > /tmp/log.zip
+          unzip -p /tmp/log.zip > /tmp/log || { echo "::notice::$(head -c 140 /tmp/log.zip)"; exit 1; }
+          grep -Ei 'footwork|error CS[0-9]|exception:|error building|error:|aborting|failed to compile|build failed' /tmp/log | cut -c1-210 | tail -25 | sed 's/^/::notice::/'
