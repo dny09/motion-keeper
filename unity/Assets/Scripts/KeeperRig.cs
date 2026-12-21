@@ -453,20 +453,20 @@ namespace MotionKeeper3D
             float roll=diveSide*extend*(Mathf.Lerp(contactRoll,upright?0:86,land)*(1-kneel)+14*kneel*(1-stand));
             float lean=12*push*(1-extend)+18*kneel*(1-stand);
             float hipY=.895f-.14f*push*(1-extend)-.34f*kneel*(1-stand);
-            float center=Mathf.Lerp(hipY,contactHip,extend);
+            float hipHeight=Mathf.Lerp(hipY,contactHip,extend);
             if(upright)
             {
-                if(!grounded) center=Mathf.Lerp(center,.73f,land);
-                hipY=Mathf.Lerp(Mathf.Min(center,.895f),.895f,stand);
-                center=Mathf.Lerp(center,.895f,stand);
+                if(!grounded) hipHeight=Mathf.Lerp(hipHeight,.73f,land);
+                hipY=Mathf.Lerp(Mathf.Min(hipHeight,.895f),.895f,stand);
+                hipHeight=Mathf.Lerp(hipHeight,.895f,stand);
             }
             else
             {
-                center=Mathf.Lerp(center,.23f,land);
-                center=Mathf.Lerp(center,hipY,kneel);
+                hipHeight=Mathf.Lerp(hipHeight,.23f,land);
+                hipHeight=Mathf.Lerp(hipHeight,hipY,kneel);
             }
             visual.localRotation=Quaternion.Euler(lean,0,-roll);
-            visual.localPosition=Vector3.up*center-visual.localRotation*(Vector3.up*hipY);
+            visual.localPosition=Vector3.up*hipHeight-visual.localRotation*(Vector3.up*hipY);
             hips.localPosition=new Vector3(0,hipY,0);
             chest.localPosition=new Vector3(0,hipY+.34f,0);
             head.localPosition=new Vector3(0,hipY+.72f,0);
